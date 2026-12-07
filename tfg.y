@@ -424,8 +424,7 @@
 						$$.type = $1.type;
 
 						if( dbg_sem )
-							fprintf(stderr, "{Reference} : \"\n%s\"\n", $$.cod.c_str());
-
+							fprintf(stderr, "{Reference} : {type=%d | lex=%s} \n\"\n%s\n\"\n", $$.type, $$.lex.c_str(), $$.cod.c_str());
 					}
 				;
 
@@ -474,7 +473,6 @@
 					{
 						$$.type = ttypes.t.at($1.type).subType;
 						//fprintf(stderr, "$1.type = %d ¦¦ $1.type.subType = %d\n", $1.type, $$.type);
-						
 
 						/*
 						if( ttypes.t.at($$.type).array )
@@ -505,7 +503,7 @@
 
 						if( dbg_sem ) 
 						{
-							fprintf(stderr, "{Ref rec} : \"\n%s\"\n", $$.cod.c_str());
+							fprintf(stderr, "{Ref rec} : {type=%d | lex=%s} \n\"\n%s\n\"\n", $$.type, $$.lex.c_str(), $$.cod.c_str());
 						}
 					}
 				;
