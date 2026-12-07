@@ -161,6 +161,11 @@ void msgError(const ERR nerror, const unsigned row, const unsigned col, const st
 					lex.c_str());
 			break;
 
+		case ERR::TYPES_ASIG:
+			fprintf(stderr, "Incompatible types provided for assignment at '%s'\n",
+					lex.c_str());
+			break;
+
 		case ERR::MAXTMP:
 			fprintf(stderr, "Out of memory por temps.\n");
 			break;

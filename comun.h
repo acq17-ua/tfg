@@ -9,20 +9,21 @@ using namespace std;
 
 enum ERR 
 {
-	LEXICO,
-	SINT,
-	EOF_,
-	LEXEOF,
-	YADECL,
-	NODECL,
-	DIM,
-	OUTOFMEMORY,
-	TOOFEW,
-	TOOMANY,
-	FLOATINGINDEX,
-	NUM,
-	TYPES,
-	MAXTMP
+	LEXICO, 			// lexic error generic
+	SINT, 				// syntax error generic
+	EOF_, 				// syntax error: reached EOF at the wrong time
+	LEXEOF, 			// lexic error: reached EOF wrong (unused?)
+	YADECL, 			// redeclaration of symbol
+	NODECL,  			// used symbol before declaration
+	DIM, 				// array access was attempted with a negative index
+	OUTOFMEMORY, 		// out of memory for non-temporary variables
+	TOOFEW, 			// array access resulted in array
+	TOOMANY, 			// array access resulted in trying to index a basic value
+	FLOATINGINDEX, 		// array access was attempted with a floating value as an index
+	NUM, 				// non-numeric expression within arithmetic expression
+	TYPES, 				// incompatible types in relational expression
+	TYPES_ASIG, 		// incompatible types in assignment
+	MAXTMP 				// reached end of memory for temporary registers
 };
 
 typedef struct {

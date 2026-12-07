@@ -9,6 +9,9 @@
 %{
 	#include "comun.h"
 	#include <sstream>
+	#include <fstream>
+
+	string output_filename = "./outputs.ll";
 
 	int yyerror(char* s);
 	extern int col, row, eof;
@@ -44,6 +47,12 @@
 						$$.cod = $2.cod;
 
 						fprintf(stderr, "\n--------\nTRANSLATION\n--------\n%s", $$.cod.c_str());
+
+						fprintf(stderr, "Writing into file...\n");
+						ofstream o(output_filename);
+						o << $$.cod;
+						o.close();
+						fprintf(stderr, "Translation saved at %s\n", output_filename.c_str());
 					}
 				;
 
@@ -68,7 +77,7 @@
 					}
 					Bloque
 					{
-						$$.cod = "define i32 main()\n" + $6.cod;
+						$$.cod = "define i32 @main()\n" + $6.cod;
 
 						if( dbg_sem )
 							fprintf(stderr, "{FVM-2} : \"%s\"\n", $$.cod.c_str());
@@ -115,7 +124,7 @@
 						nextAddr = (unsigned)tsym.start_addr;
 						tsym = *(tsym.parent);
 	
-						$$.cod = "{\n" + $3.cod + $5.cod + "\n}\n";
+						$$.cod = "{\n" + $3.cod + $4.cod + "\nret i32 0\n}\n";
 						if( dbg_sem )
 							fprintf(stderr, "{Bloque} : \"%s\"\n", $$.cod.c_str());
 					}
@@ -296,33 +305,68 @@
 
 	SeqInstr 	: 	SeqInstr
 					Instr
+					{
+						$$.cod = $1.cod + $2.cod;
+						if( dbg_sem )
+							fprintf(stderr, "{SeqI - SeqI I} : \n\"\n%s\n\"\n", $$.cod.c_str());
+					}
 
 				| 	%empty
 					{
 						$$.cod = "";
+						if( dbg_sem )
+							fprintf(stderr, "{SeqI - empty} : \n\"\n%s\n\"\n", $$.cod.c_str());
 					}
 				;
 
 	Instr 		: 	_pyc
+					{
+						$$.cod = "";
+						if( dbg_sem )
+							fprintf(stderr, "{I - empty} : \n\"\n%s\n\"\n", $$.cod.c_str());
+
+					}
 				
 				| 	Bloque
+					{
+						$$.cod = $1.cod;
+						if( dbg_sem )
+							fprintf(stderr, "{I - Bloque} : \n\"\n%s\n\"\n", $$.cod.c_str());
+					}
 
 				| 	Reference
 					_asig
 					Expr
 					{
-						// admitiremos tipos mixtos si producen conversiones lossless
-						// int   = bool
-						// float = int
-						// float = bool
-						
+						/*
+						admitiremos tipos mixtos si producen conversiones lossless
+						int   = bool
+						float = int
+						float = bool
+						*/
+
+						if( !($1.type == $3.type) && 
+							!($1.type == INT && $3.type == BOOL) &&
+							!($1.type == FLOAT && $3.type == BOOL))
+						{
+							msgError(ERR::TYPES_ASIG, &$2);
+							exit(-1);
+						}
+					}
+					_pyc
+					{
 						string type_from = ttypes.t.at($3.type).signature;
 						string type_to = ttypes.t.at($1.type).signature;
 
+						if(dbg_sem)
+						{
+							fprintf(stderr, "Assign types: (%s) = (%s)", type_to.c_str(), type_from.c_str());
+						}
+	
 						// X = X
 						if( $1.type == $3.type )
 						{
-							$$.cod = "store " + type_from + " " + $3.lex + ", " + type_to + "* " + $1.lex;
+							$$.cod = "store " + type_from + " " + $3.lex + ", " + type_to + "* " + $1.lex + "\n";
 						}
 
 						// int a = true
@@ -333,7 +377,7 @@
 							// %temp = zext i8 %bool to i32
 							$$.cod = temp + " = zext " + type_from + $3.lex + " to " + type_to + "\n";
 							// store i32 %temp, i32* %ref
-							$$.cod += "store " + type_from + " " + temp + ", " + type_to + "* " + $1.lex;
+							$$.cod += "store " + type_from + " " + temp + ", " + type_to + "* " + $1.lex + "\n";
 						}
 
 						// float a = 1
@@ -344,7 +388,7 @@
 							// %temp = sitofp i32 %expr to float 
 							$$.cod = temp + " = sitofp " + type_from + " " + $3.lex + " to " + type_to + "\n";  
 							// store float %temp, float* %ref
-							$$.cod += "store " + type_to + " " + temp + ", " + type_to + "* " + $1.lex;
+							$$.cod += "store " + type_to + " " + temp + ", " + type_to + "* " + $1.lex + "\n";
 						}
 
 						// float a = true
@@ -366,11 +410,15 @@
 							$$.cod = temp2 + " = sitofp " + type_from + " " + temp1 + " to " + type_to + "\n";  
 							
 							// store float %temp2, float* %ref
-							$$.cod += "store " + type_to + " " + temp2 + ", " + type_to + "* " + $1.lex;
+							$$.cod += "store " + type_to + " " + temp2 + ", " + type_to + "* " + $1.lex + "\n";
 						}
 
+						$$.cod = $1.cod + $3.cod + $$.cod;
+
+						if( dbg_sem )
+							fprintf(stderr, "{I - Reference = Expr} : \n\"\n%s\n\"\n", $$.cod.c_str());
+
 					}
-					_pyc
 
 				| 	_printf
 					_pari
@@ -379,6 +427,12 @@
 					Expr
 					_pard
 					_pyc
+					{
+						$$.cod = "PRINTF NOT IMPLEMENTED\n";
+
+						if( dbg_sem )
+							fprintf(stderr, "{I - printf} : \n\"\n%s\n\"\n", $$.cod.c_str());
+					}
 
 				| 	_scanf
 					_pari
@@ -387,6 +441,13 @@
 					Reference
 					_pard
 					_pyc
+					{
+						$$.cod = "SCANF NOT IMPLEMENTED\n";
+
+						if( dbg_sem )
+							fprintf(stderr, "{I - scanf} : \n\"\n%s\n\"\n", $$.cod.c_str());
+					}
+
 
 				| 	_if
 					_pari
@@ -394,6 +455,12 @@
 					_pard
 					Instr
 					%prec _ifx
+					{
+						$$.cod = "IFX NOT IMPLEMENTED\n";
+
+						if( dbg_sem )
+							fprintf(stderr, "{I - ifx} : \n\"\n%s\n\"\n", $$.cod.c_str());
+					}
 
 				| 	_if
 					_pari
@@ -402,8 +469,12 @@
 					Instr
 					_else
 					Instr
-					
-	
+					{
+						$$.cod = "IFELSE NOT IMPLEMENTED\n";
+
+						if( dbg_sem )
+							fprintf(stderr, "{I - ifelse} : \n\"\n%s\n\"\n", $$.cod.c_str());
+					}
 				;
 
 	Expr 		: 	Expr
@@ -411,39 +482,76 @@
 					Esimple
 					{
 						// Expr deberia devolver el registro en el que guarda su resultado directo, ya habiendo hecho un load
+
+						$$.cod = "OPREL NOT IMPLEMENTED\n";
+
+						if( dbg_sem )
+							fprintf(stderr, "{Expr - oprel} : \n\"\n%s\n\"\n", $$.cod.c_str());
 					}
 
 				| 	Esimple
+					{
+						$$.lex = $1.lex;
+						$$.cod = $1.cod;
+						$$.type = $1.type;
+
+						if( dbg_sem )
+							fprintf(stderr, "{Expr - Esimple} : {type=%d | lex=%s}\n\"\n%s\n\"\n", $$.type, $$.lex.c_str(), $$.cod.c_str());
+					}
 				;
 
 	Esimple 	: 	Esimple
 					_opas
 					Term
+					{
+						$$.cod = "OPAS NOT IMPLEMENTED\n";
+
+						if( dbg_sem )
+							fprintf(stderr, "{Esimple - opas} : \n\"\n%s\n\"\n", $$.cod.c_str());
+					}
+					
+	
 
 				| 	Term
+					{
+						$$.lex = $1.lex;
+						$$.cod = $1.cod;
+						$$.type = $1.type;
+
+						if( dbg_sem )
+							fprintf(stderr, "{Esimple - T} : {type=%d | lex=%s}\n\"\n%s\n\"\n", $$.type, $$.lex.c_str(), $$.cod.c_str());
+					}
 				;
 	
 	Term 		: 	Term	
 					_opmd
 					Factor
+					{
+						$$.cod = "OPMD NOT IMPLEMENTED\n";
+
+						if( dbg_sem )
+							fprintf(stderr, "{T - opmd} : \n\"\n%s\n\"\n", $$.cod.c_str());
+					}
 
 				| 	Factor
 					{
+						$$.lex = $1.lex;
 						$$.cod = $1.cod;
 						$$.type = $1.type;
 
 						if( dbg_sem )
-							fprintf(stderr, "{T - F} : \"%s\"\n", $$.cod.c_str());
+							fprintf(stderr, "{T - F} : {type=%d | lex=%s}\n\"\n%s\n\"\n", $$.type, $$.lex.c_str(), $$.cod.c_str());
 					}
 				;
 
 	Factor		: 	Reference
 					{
+						$$.lex = $1.lex;
 						$$.cod = $1.cod;
 						$$.type = $1.type;
 
 						if( dbg_sem )
-							fprintf(stderr, "{F Ref} : \"%s\"\n", $$.cod.c_str());
+							fprintf(stderr, "{F Ref} : {type=%d | lex=%s}\n\"\n%s\n\"\n", $$.type, $$.lex.c_str(), $$.cod.c_str());
 					}
 				
 				| 	_nentero
@@ -454,7 +562,7 @@
 						$$.type = INT;
 
 						if( dbg_sem )
-							fprintf(stderr, "{F n-entero} : (lex) \"%s\"\n", $$.lex.c_str());
+							fprintf(stderr, "{F n-entero} : {type=%d | lex=%s}\n\"\n%s\n\"\n", $$.type, $$.lex.c_str(), $$.cod.c_str());
 					}
 
 				| 	_nreal
@@ -469,6 +577,7 @@
 
 				| 	_pari
 					Expr
+					_pard
 					{
 						$$.lex = $2.lex;
 						$$.cod = $2.cod;
@@ -477,7 +586,6 @@
 						if( dbg_sem )
 							fprintf(stderr, "{F (Expr)} : \"%s\"\n", $$.cod.c_str());
 					}
-					_pard
 
 				;
 
@@ -567,7 +675,7 @@
 						// getelementptr... Esimple signature + full_name
 						$$.cod += /*"1"+*/ "getelementptr " + ttypes.t.at($1.type).signature 
 								+ ", " + ttypes.t.at($1.type).signature + "* " 
-								+ $1.lex + ", i64 0 i64 " + $4.lex + "\n";
+								+ $1.lex + ", i64 0, i64 " + $4.lex + "\n";
 
 						//$$.cod += "2" + $1.cod + "\n";
 

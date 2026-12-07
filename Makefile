@@ -35,4 +35,5 @@ entrega:
 clean:
 	rm -f $(OBJS)
 	rm -f tfg.tab.c tfg.tab.h lex.yy.c
+	rm -f outputs.ll
 	rm -f tfg.exe
