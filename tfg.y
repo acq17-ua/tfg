@@ -8,6 +8,7 @@
 
 %{
 	#include "comun.h"
+	#include <sstream>
 
 	int yyerror(char* s);
 	extern int col, row, eof;
@@ -16,7 +17,7 @@
 	extern char* yytext;
 	extern FILE* yyin;
 
-	bool dbg_lex=false, dbg_sem=false, dbg_sym=false;
+	bool dbg_lex=false, dbg_sem=false, dbg_sym=false, dbg_typ=false;
 
 	enum DVAR_LOCATION
 	{
@@ -76,18 +77,16 @@
 
 	Tipo 		: 	_int
 					{
-						$$.cod = "i32";
 						$$.type = INT;
 						if( dbg_sem )
-							fprintf(stderr, "{Tipo-1} : \"%s\"\n", $$.cod.c_str());
+							fprintf(stderr, "{Tipo-1} : \"%d\"\n", $$.type);
 					}
 
  				| 	_float
 					{
-						$$.cod = "float";
 						$$.type = FLOAT;
 						if( dbg_sem )
-							fprintf(stderr, "{Tipo-2} : \"%s\"\n", $$.cod.c_str());
+							fprintf(stderr, "{Tipo-2} : \"%d\"\n", $$.type);
 					}
 				;
 
@@ -141,7 +140,6 @@
 					{
 						$$.addr = $0.addr; 	// DVAR_LOCATION
 						$$.th = $1.th; 		// tipo int, float
-						$$.cod = $1.cod; 	// "i32" "float"
 						$$.prefix = $0.prefix;
 					}
 					LIdent 
@@ -158,7 +156,6 @@
 					{
 						$$.addr = $0.addr; 	// DVAR_LOCATION
 						$$.th = $0.th; 		// tipo int, float
-						$$.cod = $-1.cod; 	// "i32" "float"
 						$$.prefix = $0.prefix;
 					}
 					Variable
@@ -179,12 +176,13 @@
 	Variable 	: 	_id
 					{
 						$$.th = $0.th;		// tipo int, float
-						$$.cod = $0.cod; 	// "i32" "float"
 					}
 					V
 					{
-						// save "[1 x [2 x ... i32]...]]" or "i32" of non array, for references
-						ttypes.t.at($3.type).signature = $3.cod;
+						if( dbg_typ )
+						{
+							fprintf(stderr, "typetable at {{Variable}}\n%s\n", ttypes.str().c_str());
+						}
 
 						if( $0.addr == DVAR_LOCATION::in_function )
 						{
@@ -194,6 +192,7 @@
 										nextAddr++,
 										ttypes.t.at($3.type).size);
 
+							
 							$$.cod = s.trans + " = alloca " + $3.cod + "\n";
 
 							if( !tsym.set(s) ) 
@@ -234,13 +233,19 @@
 
 						if(dbg_sem)
 							fprintf(stderr, "{Variable} : \"%s\"\n", $$.cod.c_str());
+
+						if(dbg_typ) {
+							
+							fprintf(stderr, "Type table :\n\"%s\"\n", ttypes.str().c_str());
+						}
 					}
 				;
 
 	V 			: 	%empty
 					{
 						$$.type = $0.th; // tipo int, float
-						$$.cod = $0.cod; // "i32" "float"
+						$$.cod = ttypes.t.at($$.type).signature; // "int", "float"
+						//$$.cod = $0.cod; // "i32" "float"
 
 						if(dbg_sem)
 							fprintf(stderr, "{V-empty} : \"%s\"\n", $$.cod.c_str());
@@ -257,18 +262,25 @@
 							exit(-1);
 						}
 
-						$$.cod = $0.cod; // "i32" "float"
+						$$.th = $0.th;
+						//$$.cod = $0.cod; // "i32" "float"
 
 						// add self to type, then send down
-						$$.th = ttypes.create(dim * (ttypes.t.at($0.th).size), $0.th);
+						//$$.th = ttypes.create(dim * (ttypes.t.at($0.th).size), $0.th);
 					}
 					V
 					{
 						// pass final type back up
-						$$.type = $5.type;
+						
 						$$.cod = "[" + $2.lex + " x " + $5.cod + "]";
 
-						ttypes.addSignature($4.th, $$.cod);
+						int dim = atoi(($2.lex).c_str());
+						$$.type = ttypes.create( dim * ttypes.t.at($5.type).size, $5.type, $$.cod ); 
+
+						if(dbg_typ)
+						{
+							fprintf(stderr, "[[FULL]] TypeTable now:\n=======\n%s=======\n", ttypes.str().c_str());
+						}
 
 						if(dbg_sem)
 							fprintf(stderr, "{V} : \"%s\"\n", $$.cod.c_str());
@@ -288,7 +300,7 @@
 				
 				| 	Bloque
 
-				| 	Ref
+				| 	Reference
 					_asig
 					Expr
 					_pyc
@@ -305,7 +317,7 @@
 					_pari
 					_format
 					_coma
-					Ref
+					Reference
 					_pard
 					_pyc
 
@@ -346,36 +358,75 @@
 					Factor
 
 				| 	Factor
+					{
+						$$.cod = $1.cod;
+						$$.type = $1.type;
+
+						if( dbg_sem )
+							fprintf(stderr, "{T - F} : \"%s\"\n", $$.cod.c_str());
+					}
 				;
 
-	Factor		: 	Ref
+	Factor		: 	Reference
 					{
-						if( ttypes.t.at($1.type).array ) 
-						{
-							msgError(ERR::TOOFEW, &yylval);
-						}
+						$$.cod = $1.cod;
+						$$.type = $1.type;
+
+						if( dbg_sem )
+							fprintf(stderr, "{F Ref} : \"%s\"\n", $$.cod.c_str());
 					}
 				
 				| 	_nentero
 					{
-						$$.cod = $1.lex;
+						$$.lex = $1.lex;   	// register with final result
+						$$.cod = ""; 		// aqui iria el codigo que hizo falta para mover ese valor a un registro,
+											// pero la idea es usarlo directamente sin un middleman, por eso esto queda vacio
+						$$.type = INT;
 
 						if( dbg_sem )
-							fprintf(stderr, "{F n-entero} : \"%s\"\n", $$.cod.c_str());
+							fprintf(stderr, "{F n-entero} : (lex) \"%s\"\n", $$.lex.c_str());
 					}
 
 				| 	_nreal
 					{
-						$$.cod = $1.lex;
+						$$.lex = $1.lex;
+						$$.cod = "";  		// aqui lo mismo
+ 						$$.type = FLOAT;
 
 						if( dbg_sem )
-							fprintf(stderr, "{F n-real} : \"%s\"\n", $$.cod.c_str());
+							fprintf(stderr, "{F n-real} : (lex) \" %s\"\n", $$.lex.c_str());
 					}
 
 				| 	_pari
 					Expr
+					{
+						$$.lex = $2.lex;
+						$$.cod = $2.cod;
+						$$.type = $2.type;
+
+						if( dbg_sem )
+							fprintf(stderr, "{F (Expr)} : \"%s\"\n", $$.cod.c_str());
+					}
 					_pard
 
+				;
+
+	Reference 	: 	Ref
+					{
+						if( ttypes.t.at($1.type).array ) 
+						{
+							msgError(ERR::TOOFEW, &yylval);
+							exit(-1);
+						}
+
+						$$.lex = $1.lex;  // where the result is stored
+						$$.cod = $1.cod; /**/
+						$$.type = $1.type;
+
+						if( dbg_sem )
+							fprintf(stderr, "{Reference} : \"\n%s\"\n", $$.cod.c_str());
+
+					}
 				;
 
 	Ref 		: 	_id
@@ -395,16 +446,15 @@
 							[2 x i32]
 							[3 x [2 x i32]]
 						*/
-						$$.prefix = ttypes.t.at(s->type).signature;
+						// $$.prefix = ttypes.t.at(s->type).signature;
 
 						/* Register name
 							%1
 							%myvar
 							@abc
-							
-							We save it in .lex to leave .cod free 
 						*/
 						$$.lex = s->trans;
+						$$.cod = "";
 
 						if( dbg_sem )
 							fprintf(stderr, "{Ref end} : \"%s\"\n", $$.lex.c_str());
@@ -423,7 +473,9 @@
 					_cord
 					{
 						$$.type = ttypes.t.at($1.type).subType;
-							
+						//fprintf(stderr, "$1.type = %d ¦¦ $1.type.subType = %d\n", $1.type, $$.type);
+						
+
 						/*
 						if( ttypes.t.at($$.type).array )
 						{
@@ -437,15 +489,22 @@
 						// Register name
 						$$.lex = $1.lex;
 
+
 						// Esimple operations
-						$$.cod = $4.prefix;
+						$$.cod += $4.cod;
 						
 						// getelementptr... Esimple signature + full_name
-						$$.cod += $1.cod + "\n";
-						$$.cod += "getelementptr " + $1.prefix + ", " + $1.prefix + "* " + $$.lex + ", i64 0 i64 " + $4.cod + "\n";
+						
+						$$.cod += /*"1"+*/ "getelementptr " + ttypes.t.at($1.type).signature 
+								+ ", " + ttypes.t.at($1.type).signature + "* " 
+								+ $$.lex + ", i64 0 i64 " + $4.lex + "\n";
 
-						if( dbg_sem )
-							fprintf(stderr, "{Ref rec} : \"%s\"\n", $$.cod.c_str());
+						//$$.cod += "2" + $1.cod + "\n";
+
+						if( dbg_sem ) 
+						{
+							fprintf(stderr, "{Ref rec} : \"\n%s\"\n", $$.cod.c_str());
+						}
 					}
 				;
 
@@ -476,9 +535,10 @@ int main(int argc, char* argv[])
 		// 0 is '-'
 		for( int i=1; i<strlen(argv[2]); i++ )
 		{
-			if( argv[2][i] == 'l' ) 	dbg_lex = true;
-			if( argv[2][i] == 'm' ) 	dbg_sem = true;
-			if( argv[2][i] == 's' ) 	dbg_sym = true;
+				 if( argv[2][i] == 'l' ) 	dbg_lex = true;
+			else if( argv[2][i] == 'm' ) 	dbg_sem = true;
+			else if( argv[2][i] == 's' ) 	dbg_sym = true;
+			else if( argv[2][i] == 't' ) 	dbg_typ = true;
 		}
 	}
 

@@ -1,25 +1,49 @@
 #include "TypeTable.h"
 
+extern bool dbg_typ;
+
 TypeTable::TypeTable()
 {
 	// int
-	this->t.push_back( TType{false, 1, 0} );
+	this->t.push_back( TType{false, 1, 0, "i32"} );
 	// float
-	this->t.push_back( TType{false, 1, 1} );
+	this->t.push_back( TType{false, 1, 1, "float"} );
 }
 
-unsigned TypeTable::create(const unsigned size, const unsigned subType)
+unsigned TypeTable::create(const unsigned size, const unsigned subType, const string signature)
 {
-	TType newtype{true, size, subType};
+	TType newtype{true, size, subType, signature};
 	this->t.push_back(newtype);
 	return this->t.size()-1;
 }
 
+/*
 bool TypeTable::addSignature(const unsigned id, const string sign)
 {
-	if( id < this->t.size() )
+	if(dbg_typ)
+		fprintf(stderr, "Adding signature \"%s\" for type %d\n", sign.c_str(), id);
+
+	if( id >= this->t.size() )
 		return false;
 
-	this->t.at(id).signature = sign;
+	this->t.at(id).signature = string(sign);
 	return true;
+}
+*/
+
+const string TypeTable::str() const
+{
+	string s = "";
+	s += "Type id \t Subtype \t Size \t\t Signature\n";
+	s += "================================================================================\n\n";
+
+	for( int i=0; i<this->t.size(); i++ )
+	{
+		s += to_string(i) + "\t\t";
+		s += to_string(this->t.at(i).subType) + "\t\t";
+		s += to_string(this->t.at(i).size) + "\t\t";
+		s += this->t.at(i).signature + "\n";
+	}
+	//fprintf(stderr,">>>>>\n%s\n", s.c_str());
+	return s;
 }

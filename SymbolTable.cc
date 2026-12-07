@@ -52,3 +52,30 @@ const Symbol* SymbolTable::get(const string q)
 	}
 	return nullptr;
 }
+
+
+
+string Symbol::str() const 
+{
+	string s = "";
+	s = "\"" + this->name + "\"" + "\t\t"
+	  + "\"" + this->trans + "\"" + "\t\t"
+	  + "\"" + to_string(this->type) + "\"" + "\t\t"
+	  + "\"" + to_string(this->addr) + "\"" + "\t\t"
+	  + "\"" + to_string(this->size) + "\"" + "\t\t";
+
+	return s;
+}
+
+const char* SymbolTable::c_str() const
+{
+	string s = "";
+	s += "Name \t\t Full-name \t\t Type id \t\t Addr \t\t Size\n";
+	s += "================================================================================\n\n";
+
+	for( const auto& y : this->scope_syms )
+	{
+		s += y.str();
+	}
+	return s.c_str();
+}

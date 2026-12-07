@@ -38,7 +38,7 @@ typedef struct {
 
 #define YYSTYPE TOKEN
 
-extern bool dbg_lex, dbg_sem, dbg_sym;
+extern bool dbg_lex, dbg_sem, dbg_sym, dbg_typ;
 
 void msgError(const ERR, const TOKEN*);
 void msgError(const ERR, const unsigned, const unsigned, const string);
