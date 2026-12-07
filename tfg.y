@@ -487,17 +487,19 @@
 						*/
 
 						// Register name
-						$$.lex = $1.lex;
+						$$.lex = "%" + to_string(nextTemp++);
+						//fprintf(stderr, "$$.lex = %s (%d)\n", $$.lex.c_str(), nextTemp-1);
 
 
-						// Esimple operations
+						// Esimple operations (res está en lex)
 						$$.cod += $4.cod;
 						
+						$$.cod += $$.lex + " = ";
+
 						// getelementptr... Esimple signature + full_name
-						
 						$$.cod += /*"1"+*/ "getelementptr " + ttypes.t.at($1.type).signature 
 								+ ", " + ttypes.t.at($1.type).signature + "* " 
-								+ $$.lex + ", i64 0 i64 " + $4.lex + "\n";
+								+ $1.lex + ", i64 0 i64 " + $4.lex + "\n";
 
 						//$$.cod += "2" + $1.cod + "\n";
 
