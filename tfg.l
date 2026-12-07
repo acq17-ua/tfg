@@ -23,6 +23,7 @@ LD 	[0-9a-zA-Z]
 "main" 		{ return ret(_main); }
 "int" 		{ return ret(_int); }
 "float" 	{ return ret(_float); }
+"bool" 		{ return ret(_boolean); }
 "printf" 	{ return ret(_printf); }
 "scanf" 	{ return ret(_scanf); }
 "if" 		{ return ret(_if); }
@@ -71,7 +72,7 @@ int yywrap(void) { eof=1; return 1; }
 
 int ret(int token, string s)
 {
-	string token_types[] = { "_main", "_int", "_float", "_printf", "_scanf", "_if", "_else", "_while", "_for", 
+	string token_types[] = { "_main", "_int", "_float", "_boolean", "_printf", "_scanf", "_if", "_else", "_while", "_for", 
 							"_id", "_nentero", "_nreal", "_coma", "_pyc", "_pari", "_pard", "_opeq" ,"_oprel", 
 							"_opas", "_opmd", "_asig", "_ref", "_cori", "_cord", "_llavei", "_llaved", "_format", "_incrdecr"};
 

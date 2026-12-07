@@ -54,7 +54,6 @@ const Symbol* SymbolTable::get(const string q)
 }
 
 
-
 string Symbol::str() const 
 {
 	string s = "";
@@ -67,7 +66,7 @@ string Symbol::str() const
 	return s;
 }
 
-const char* SymbolTable::c_str() const
+string SymbolTable::str() const
 {
 	string s = "";
 	s += "Name \t\t Full-name \t\t Type id \t\t Addr \t\t Size\n";
@@ -77,5 +76,5 @@ const char* SymbolTable::c_str() const
 	{
 		s += y.str();
 	}
-	return s.c_str();
+	return s;
 }

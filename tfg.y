@@ -1,4 +1,4 @@
-%token _main _int _float _printf _scanf _if _else _while _for _id _nentero _nreal
+%token _main _int _float _boolean _printf _scanf _if _else _while _for _id _nentero _nreal
 %token _coma _pyc _pari _pard
 %token _opeq _oprel _opas _opmd _asig _ref _cori _cord _llavei _llaved
 %token _format _incrdecr
@@ -87,6 +87,13 @@
 						$$.type = FLOAT;
 						if( dbg_sem )
 							fprintf(stderr, "{Tipo-2} : \"%d\"\n", $$.type);
+					}
+
+				| 	_boolean
+					{
+						$$.type = BOOL;
+						if( dbg_sem )
+							fprintf(stderr, "{Tipo-3} : \"%d\"\n", $$.type);
 					}
 				;
 
@@ -303,6 +310,66 @@
 				| 	Reference
 					_asig
 					Expr
+					{
+						// admitiremos tipos mixtos si producen conversiones lossless
+						// int   = bool
+						// float = int
+						// float = bool
+						
+						string type_from = ttypes.t.at($3.type).signature;
+						string type_to = ttypes.t.at($1.type).signature;
+
+						// X = X
+						if( $1.type == $3.type )
+						{
+							$$.cod = "store " + type_from + " " + $3.lex + ", " + type_to + "* " + $1.lex;
+						}
+
+						// int a = true
+						else if( $1.type == INT && $3.type == BOOL )
+						{
+							string temp = "%" + to_string(nextTemp++);
+							
+							// %temp = zext i8 %bool to i32
+							$$.cod = temp + " = zext " + type_from + $3.lex + " to " + type_to + "\n";
+							// store i32 %temp, i32* %ref
+							$$.cod += "store " + type_from + " " + temp + ", " + type_to + "* " + $1.lex;
+						}
+
+						// float a = 1
+						else if( $1.type == FLOAT && $3.type == INT )
+						{
+							string temp = "%" + to_string(nextTemp++);
+
+							// %temp = sitofp i32 %expr to float 
+							$$.cod = temp + " = sitofp " + type_from + " " + $3.lex + " to " + type_to + "\n";  
+							// store float %temp, float* %ref
+							$$.cod += "store " + type_to + " " + temp + ", " + type_to + "* " + $1.lex;
+						}
+
+						// float a = true
+						else if( $1.type == FLOAT && $3.type == BOOL )
+						{
+							string temp1 = "%" + to_string(nextTemp++);
+							string temp2 = "%" + to_string(nextTemp++);
+
+							/*
+								%temp1 = zext i8 %expr to i32
+								%temp2 = sitofp i32 %temp1 to float
+								store float %temp2, float* %ref
+							*/
+
+							// %temp1 = zext i8 %expr to i32
+							$$.cod = temp1 + " = zext " + type_from + $3.lex + " to " + type_to + "\n";
+
+							// %temp2 = sitofp i32 %temp1 to float 
+							$$.cod = temp2 + " = sitofp " + type_from + " " + temp1 + " to " + type_to + "\n";  
+							
+							// store float %temp2, float* %ref
+							$$.cod += "store " + type_to + " " + temp2 + ", " + type_to + "* " + $1.lex;
+						}
+
+					}
 					_pyc
 
 				| 	_printf
@@ -342,6 +409,9 @@
 	Expr 		: 	Expr
 					_oprel
 					Esimple
+					{
+						// Expr deberia devolver el registro en el que guarda su resultado directo, ya habiendo hecho un load
+					}
 
 				| 	Esimple
 				;
