@@ -35,6 +35,35 @@
 
 	TypeTable ttypes;
 
+	string parseFormat(string full)
+	{
+		string parsed = "";
+		
+		for( int i=0; i<full.length(); i++ )
+			if( full[i] == '%' )
+				parsed += full[++i];
+
+		if(dbg_sem)
+		{
+			fprintf(stderr, "parsed format string: \"%s\" (%d)\n", parsed.c_str(), (int)parsed.length());
+		}
+		
+		return parsed;
+	}
+
+	int format_type(char c)
+	{
+		switch(c)
+		{
+			case 'd':
+				return INT;
+			case 'f':
+				return FLOAT;
+			default:
+				return -1;
+		}
+	}
+
 %}
 
 %%
@@ -423,12 +452,16 @@
 				| 	_printf
 					_pari
 					_format
+					{
+						$$.cod = parseFormat($3.lex);
+						$$.th = $$.cod.length();    // numero total de caracteres -1 para indexar
+					}
 					_coma
-					Expr
+					Format_Expr
 					_pard
 					_pyc
 					{
-						$$.cod = "PRINTF NOT IMPLEMENTED\n";
+						
 
 						if( dbg_sem )
 							fprintf(stderr, "{I - printf} : \n\"\n%s\n\"\n", $$.cod.c_str());
@@ -437,8 +470,18 @@
 				| 	_scanf
 					_pari
 					_format
+					{
+						$$.cod = parseFormat($3.lex);
+						$$.th = $$.cod.length();    // numero total de caracteres
+					}
 					_coma
-					Reference
+					Format_Ref
+					{
+						if( $3.th > $6.type )
+						{
+							//toofew
+						}
+					}
 					_pard
 					_pyc
 					{
@@ -475,6 +518,102 @@
 						if( dbg_sem )
 							fprintf(stderr, "{I - ifelse} : \n\"\n%s\n\"\n", $$.cod.c_str());
 					}
+				;
+
+	Format_Expr : 	%empty
+					{
+						// esto no es el caso base!
+						// es el caso trivial en el que no hay que hacer nada
+						// no hay cadena de formato, es un printf sin parametros
+
+						$$.type = 0;
+						if( $-1.th > $$.type )
+						{
+							// toofew (in fact none), error out
+							msgError(ERR::TOOFEW_PARAMS, &yylval);
+							exit(-1);;
+						}
+
+						$$.cod = "";
+
+						if( dbg_sem )
+							fprintf(stderr, "{FE - empty} : \n\"\n%s\n\"\n", $$.cod.c_str());
+					}
+				
+				|	Expr
+					{
+						// ESTO es el caso base
+
+						$$.type = 1;
+
+						/*
+							ddfff
+							1234
+							55555
+			
+						*/
+
+						// if none were needed and you gave me 1, toomany
+						if( $-1.th == 0 )
+						{
+							fprintf(stderr, "{FE - E} : param count -> %d of %d\n", $$.type, $-1.th);
+							fprintf(stderr, "eheeere\n");
+							msgError(ERR::TOOMANY_PARAMS, &yylval);
+							exit(-1);
+						}
+
+						if( $1.type != format_type($-1.cod[$$.type-1]) )
+						{
+							// mismatched types
+							// semantic error
+							msgError(ERR::TYPES_PARAMS, &yylval);
+							exit(-1);
+						}
+
+						$$.cod = $1.cod;
+						$$.lex = $1.lex;
+
+						if( dbg_sem )
+							fprintf(stderr, "{FE - E} : param count -> %d of %d\n\"\n%s\n\"\n", $$.type, $-1.th, $$.cod.c_str());
+					}
+
+				| 	Format_Expr
+					_coma
+					{
+						// one too many parameters
+						if( $-1.th == $1.type )
+						{
+							// toomany (i think its right to put it here)
+							fprintf(stderr, "hooo\n");
+							msgError(ERR::TOOMANY_PARAMS, &yylval);
+							exit(-1);
+	 					}
+					}
+					Expr
+					{
+						if( $4.type != format_type($-1.cod[$$.type-1]) )
+						{
+							// mismatched types
+							// semantic error
+							msgError(ERR::TYPES_PARAMS, &yylval);
+							exit(-1);
+						}
+
+						$$.type = $4.type;
+						$$.cod = $1.cod;
+						$$.lex = $1.lex;
+
+						if( dbg_sem )
+							fprintf(stderr, "{FE - E} : param count -> %d of %d\n\"\n%s\n\"", $$.type, $-1.th, $$.cod.c_str());
+
+					}
+				;
+	
+	Format_Ref 	: 	Reference
+
+				| 	Format_Ref
+					_coma
+					Reference
 				;
 
 	Expr 		: 	Expr

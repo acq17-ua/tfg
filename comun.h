@@ -19,10 +19,13 @@ enum ERR
 	OUTOFMEMORY, 		// out of memory for non-temporary variables
 	TOOFEW, 			// array access resulted in array
 	TOOMANY, 			// array access resulted in trying to index a basic value
+	TOOFEW_PARAMS, 		// function call (printf) specified too few parameters for a format string that required more
+	TOOMANY_PARAMS, 	// function call (printf) specified too many parameters for a format string that required less
 	FLOATINGINDEX, 		// array access was attempted with a floating value as an index
 	NUM, 				// non-numeric expression within arithmetic expression
 	TYPES, 				// incompatible types in relational expression
 	TYPES_ASIG, 		// incompatible types in assignment
+	TYPES_PARAMS, 		// incompatible types for parameter
 	MAXTMP 				// reached end of memory for temporary registers
 };
 

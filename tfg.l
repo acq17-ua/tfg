@@ -18,7 +18,8 @@ LD 	[0-9a-zA-Z]
 " " 		{ col++; }
 [\t] 		{ col++; }
 [\n] 		{ col=1; row++; }
-"//(.)*" 	{ ; /*comment*/ }
+"//"(.)* 	{ ; /*comment*/ }
+"#"(.)* 	{ ; /*treat #includes as comments*/ }
 
 "main" 		{ return ret(_main); }
 "int" 		{ return ret(_int); }
@@ -34,6 +35,7 @@ LD 	[0-9a-zA-Z]
 {L}({LD})* 		{ return ret(_id); }
 {D}*			{ return ret(_nentero); }
 {D}+(\.){D}+ 	{ return ret(_nreal); }
+
 
 "," 	{ return ret(_coma); }
 ";" 	{ return ret(_pyc); }
@@ -56,8 +58,8 @@ LD 	[0-9a-zA-Z]
 "{" 	{ return ret(_llavei); }
 "}" 	{ return ret(_llaved); }
 
-"\"%d\"" 	{ return ret(_format); }
-"\"%g\"" 	{ return ret(_format); } 
+\"((%[df])|([^\n\"%]))+\" 	{ return ret(_format); }
+
 "++" 		{ return ret(_incrdecr); }
 "--" 		{ return ret(_incrdecr); }
 
@@ -83,7 +85,7 @@ int ret(int token, string s)
 	yylval.cod = s;
 
 	if(dbg_lex)
-		cout << "  |  " << token_types[token-(int)_main] << " - \"" << yylval.lex << "\" (" << yylval.row << "," << yylval.col << ")\n";
+		cout << "  |  " << token_types[token-(int)_main] << " - \"" << yylval.lex << "\" (" << yylval.row << "," << yylval.col << ") prefix = " << yylval.prefix << "\n";
 
 	return token;
 }
@@ -140,12 +142,20 @@ void msgError(const ERR nerror, const unsigned row, const unsigned col, const st
 					lex.c_str());
 			break;
 
+		case ERR::TOOFEW:
+			fprintf(stderr, "Too few indexes provided for array.\n");
+			break;
+
 		case ERR::TOOMANY:
 			fprintf(stderr, "Too many indexes provided for array.\n");
 			break;
 
-		case ERR::TOOFEW:
-			fprintf(stderr, "Too few indexes provided for array.\n");
+		case ERR::TOOMANY_PARAMS:
+			fprintf(stderr, "Too many parameters provided for function.\n");
+			break;
+
+		case ERR::TOOFEW_PARAMS:
+			fprintf(stderr, "Too few parameters provided for function.\n");
 			break;
 
 		case ERR::FLOATINGINDEX:
@@ -163,6 +173,11 @@ void msgError(const ERR nerror, const unsigned row, const unsigned col, const st
 
 		case ERR::TYPES_ASIG:
 			fprintf(stderr, "Incompatible types provided for assignment at '%s'\n",
+					lex.c_str());
+			break;
+
+		case ERR::TYPES_PARAMS:
+			fprintf(stderr, "Incompatible types provided for parameter at '%s'\n",
 					lex.c_str());
 			break;
 
