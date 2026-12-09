@@ -142,7 +142,7 @@ string Registry::new_tmp(const Register r)
 	this->free_space -= r.size;
 	this->scope_temps.push_back(r);
 
-	printf("Gave away a new temp! #%d\n", next_tmp);
+	//printf("Gave away a new temp! #%d\n", next_tmp);
 
 	fullname += to_string(this->next_tmp++);
 	return fullname;

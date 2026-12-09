@@ -25,7 +25,8 @@ class TypeTable {
 
 		TypeTable();
 		unsigned create(const unsigned dim, const unsigned sub);
-		string signature(const unsigned type) const;
+		string signature(const unsigned type, const bool pointer=false) const;
+		unsigned sub(const unsigned type) const;
 		//bool addSignature(const unsigned id, const string sign);
 		const string str() const;
 };

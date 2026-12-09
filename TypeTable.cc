@@ -27,8 +27,16 @@ unsigned TypeTable::create(const unsigned dim, const unsigned subType)
 	return this->t.size()-1;
 }
 
-string TypeTable::signature(const unsigned type) const
+unsigned TypeTable::sub(const unsigned type) const
 {
+	return this->t.at(type).subType;
+}
+
+string TypeTable::signature(const unsigned type, const bool pointer) const
+{
+	if(pointer)
+		return this->t.at(type).signature + "*";
+		
 	return this->t.at(type).signature;
 }
 
