@@ -17,6 +17,7 @@ enum ERR
 	NODECL,  			// used symbol before declaration
 	DIM, 				// array access was attempted with a negative index
 	OUTOFMEMORY, 		// out of memory for non-temporary variables
+	MAXTMP, 			// reached end of memory for temporary registers
 	TOOFEW, 			// array access resulted in array
 	TOOMANY, 			// array access resulted in trying to index a basic value
 	TOOFEW_PARAMS, 		// function call (printf) specified too few parameters for a format string that required more
@@ -25,8 +26,7 @@ enum ERR
 	NUM, 				// non-numeric expression within arithmetic expression
 	TYPES, 				// incompatible types in relational expression
 	TYPES_ASIG, 		// incompatible types in assignment
-	TYPES_PARAMS, 		// incompatible types for parameter
-	MAXTMP 				// reached end of memory for temporary registers
+	TYPES_PARAMS 		// incompatible types for parameter
 };
 
 typedef struct {

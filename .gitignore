@@ -1,6 +1,6 @@
 *.o
 *.c
-*.h
+*.tab.h
 *.exe
 *.ll
 *.out

@@ -27,25 +27,39 @@
 		out_function,
 		in_function
 	};
+	
+	/* MAX_SYM = 16000
+	 * MAX_TMP = 384
+	*/
 
-	SymbolTable tsym(nullptr);
-	unsigned nextAddr = 1;
-	SymbolTable temp(nullptr);
-	unsigned nextTemp = 1;
-
+	SymbolTable tsym(16000);
+	Registry temp(384);
 	TypeTable ttypes;
 
-	string parseFormat(string full)
+	// Registros de los tipos basicos, para agilizar
+	const Register BOOL_R 	= {BOOL,  1, false};
+	const Register CH_R 	= {CHAR,  1, false};
+	const Register INT_R 	= {INT,   4, false};
+	const Register FP_R 	= {FLOAT, 4, false};
+	// y punteros
+	const Register pBOOL_R 	= {BOOL,  1, true};
+	const Register pCH_R 	= {CHAR,  1, true};
+	const Register pINT_R 	= {INT,   4, true};
+	const Register pFP_R 	= {FLOAT, 4, true};
+
+	string parse_literal_string(string full)
 	{
 		string parsed = "";
-		
-		for( int i=0; i<full.length(); i++ )
+
+		for( int i=0; i<full.length(); i++ ) {
 			if( full[i] == '%' )
 				parsed += full[++i];
 
+		}
+
 		if(dbg_sem)
 		{
-			fprintf(stderr, "parsed format string: \"%s\" (%d)\n", parsed.c_str(), (int)parsed.length());
+			fprintf(stderr, "parsed format string \"%s\": \"%s\" (%d)\n", full.c_str(), parsed.c_str(), (int)parsed.length());
 		}
 		
 		return parsed;
@@ -62,6 +76,60 @@
 			default:
 				return -1;
 		}
+	}
+
+	string getelementptr(string signature, string ref, string index)
+	{
+		string trans;
+		trans = "getelementptr " + signature + ", " + signature + "* " + ref + ", i64 0, i32 " + index;
+		return trans;
+	}
+
+	string tmp(const Register r, const TOKEN* y)
+	{
+		if( !temp.space_for( r ) )
+		{
+			msgError(ERR::MAXTMP, y);
+			exit(-1);
+		}
+		return temp.new_tmp(r);
+	}
+
+	string tmp(unsigned type, bool pointer, const TOKEN* y)
+	{
+		Register r = { 	type,
+						ttypes.t.at(type).size,
+						pointer
+						};
+
+		if( !temp.space_for(r) )
+		{
+			msgError(ERR::MAXTMP, y);
+			exit(-1);
+		}
+		return temp.new_tmp(r);
+	}
+
+	string derref(const string reg, string& new_reg, const TOKEN* y)
+	{
+		// from "%2" to 2
+	
+		// Lo que hemos recibido ya es un valor directo
+		if( reg[0] != '%' )
+		{
+			new_reg = reg;
+			return "";
+		}
+
+		unsigned id = stoi(reg.substr(1));
+		unsigned type = temp.type(id);
+		string sign = ttypes.signature(type);
+
+		new_reg = tmp(type, temp.is_pointer(id), y);
+
+		string cod = new_reg + " = load " + sign + ", " + sign + "* " + reg;
+
+		return cod;
 	}
 
 %}
@@ -141,7 +209,9 @@
 						OPEN SCOPE
 						*/
 						tsym = SymbolTable(&tsym);
-						$$.prefix = $0.prefix; // para BDecl
+						temp = Registry(&temp);
+
+						$$.prefix = $0.prefix; // para BDecl: le damos el nombre de la funcion. En este caso main.
 					}
 					BDecl
 					SeqInstr 
@@ -150,8 +220,8 @@
 						/*
 						CLOSE SCOPE
 						*/
-						nextAddr = (unsigned)tsym.start_addr;
 						tsym = *(tsym.parent);
+						temp = *(temp.parent);
 	
 						$$.cod = "{\n" + $3.cod + $4.cod + "\nret i32 0\n}\n";
 						if( dbg_sem )
@@ -234,7 +304,7 @@
 							Symbol s( 	$1.lex,
 										"%" + $0.prefix + $1.lex,
 										$3.type,
-										nextAddr++,
+										//nextAddr++,
 										ttypes.t.at($3.type).size);
 
 							
@@ -252,7 +322,7 @@
 							Symbol s( 	$1.lex,
 										"@" + $0.prefix + $1.lex,
 										$3.type,
-										nextAddr++,
+										//nextAddr++,
 										ttypes.t.at($3.type).size);
 
 							$$.cod = s.trans + " = private global " + $3.cod;
@@ -300,7 +370,8 @@
 					_nentero
 					_cord
 					{
-						int dim = atoi(($2.lex).c_str());
+						printf("stoi V recibe: %s \n", $2.lex.c_str());
+						int dim = stoi(($2.lex));
 						if( dim < 1 )
 						{
 							msgError(ERR::DIM, &$2);
@@ -317,10 +388,9 @@
 					{
 						// pass final type back up
 						
-						$$.cod = "[" + $2.lex + " x " + $5.cod + "]";
-
-						int dim = atoi(($2.lex).c_str());
-						$$.type = ttypes.create( dim * ttypes.t.at($5.type).size, $5.type, $$.cod ); 
+						printf("stoi V2 recibe: %s \n", $2.lex.c_str());
+						int dim = stoi(($2.lex));
+						$$.type = ttypes.create( dim, $5.type );
 
 						if(dbg_typ)
 						{
@@ -401,30 +471,30 @@
 						// int a = true
 						else if( $1.type == INT && $3.type == BOOL )
 						{
-							string temp = "%" + to_string(nextTemp++);
-							
+							string t1 = tmp(INT_R, &yylval);
+			
 							// %temp = zext i8 %bool to i32
-							$$.cod = temp + " = zext " + type_from + $3.lex + " to " + type_to + "\n";
+							$$.cod = t1 + " = zext " + type_from + $3.lex + " to " + type_to + "\n";
 							// store i32 %temp, i32* %ref
-							$$.cod += "store " + type_from + " " + temp + ", " + type_to + "* " + $1.lex + "\n";
+							$$.cod += "store " + type_from + " " + t1 + ", " + type_to + "* " + $1.lex + "\n";
 						}
 
 						// float a = 1
 						else if( $1.type == FLOAT && $3.type == INT )
 						{
-							string temp = "%" + to_string(nextTemp++);
+							string t1 = tmp(FP_R, &yylval);
 
 							// %temp = sitofp i32 %expr to float 
-							$$.cod = temp + " = sitofp " + type_from + " " + $3.lex + " to " + type_to + "\n";  
+							$$.cod = t1 + " = sitofp " + type_from + " " + $3.lex + " to " + type_to + "\n";  
 							// store float %temp, float* %ref
-							$$.cod += "store " + type_to + " " + temp + ", " + type_to + "* " + $1.lex + "\n";
+							$$.cod += "store " + type_to + " " + t1 + ", " + type_to + "* " + $1.lex + "\n";
 						}
 
 						// float a = true
 						else if( $1.type == FLOAT && $3.type == BOOL )
 						{
-							string temp1 = "%" + to_string(nextTemp++);
-							string temp2 = "%" + to_string(nextTemp++);
+							string t1 = tmp(INT_R, &yylval);
+							string t2 = tmp(FP_R, &yylval);
 
 							/*
 								%temp1 = zext i8 %expr to i32
@@ -432,14 +502,14 @@
 								store float %temp2, float* %ref
 							*/
 
-							// %temp1 = zext i8 %expr to i32
-							$$.cod = temp1 + " = zext " + type_from + $3.lex + " to " + type_to + "\n";
+							// %t1 = zext i8 %expr to i32
+							$$.cod = t1 + " = zext " + type_from + $3.lex + " to " + type_to + "\n";
 
-							// %temp2 = sitofp i32 %temp1 to float 
-							$$.cod = temp2 + " = sitofp " + type_from + " " + temp1 + " to " + type_to + "\n";  
+							// %t2 = sitofp i32 %t1 to float 
+							$$.cod = t2 + " = sitofp " + type_from + " " + t1 + " to " + type_to + "\n";  
 							
-							// store float %temp2, float* %ref
-							$$.cod += "store " + type_to + " " + temp2 + ", " + type_to + "* " + $1.lex + "\n";
+							// store float %t2, float* %ref
+							$$.cod += "store " + type_to + " " + t2 + ", " + type_to + "* " + $1.lex + "\n";
 						}
 
 						$$.cod = $1.cod + $3.cod + $$.cod;
@@ -453,15 +523,45 @@
 					_pari
 					_format
 					{
-						$$.cod = parseFormat($3.lex);
-						$$.th = $$.cod.length();    // numero total de caracteres -1 para indexar
+						$3.th = $3.lex.length() - 2; // por las comillas
+						$$.cod = parse_literal_string($3.lex);
+						$$.th = $$.cod.length();    // numero total de parametros requeridos
+						// printf("el $$.th es %d", $$.th); esto esta bien
 					}
 					_coma
 					Format_Expr
+					{
+						if( $4.th > $6.type )
+						{
+							//printf("errored out with ")
+							 msgError(ERR::TOOFEW_PARAMS, &yylval);
+							 exit(-1);
+						}
+					}
 					_pard
 					_pyc
 					{
+						//printf("le size: (%s) = %d\n", $3.lex.c_str(), $3.th);
+						 									// -2 por las comillas, +1 por el caracter nulo 
+						unsigned format_type = ttypes.create($3.th, CHAR);
+
+						string t1 = tmp(format_type, true, &yylval);
+						string t2 = tmp(pCH_R, &yylval);
+
+						$$.cod = t1 + " = alloca " + ttypes.signature(format_type) + "\n" 			// reservar para la cadena
+									+ "store " + ttypes.signature(format_type) + " c" + $3.lex;  	// $3.lex ya tiene las comillas
+
+						$$.cod.insert($$.cod.length()-1, "\\00"); // LLVM requiere el caracter nulo explicito
 						
+						$$.cod += ", " + ttypes.signature(format_type) + "* " + t1 + "\n";
+						
+						$$.cod += t2 + " = " + getelementptr(ttypes.signature(format_type), t1, "0") + "\n";
+
+						//$$.cod += func_call("@printf", )
+
+						
+						
+
 
 						if( dbg_sem )
 							fprintf(stderr, "{I - printf} : \n\"\n%s\n\"\n", $$.cod.c_str());
@@ -471,7 +571,7 @@
 					_pari
 					_format
 					{
-						$$.cod = parseFormat($3.lex);
+						$$.cod = parse_literal_string($3.lex);
 						$$.th = $$.cod.length();    // numero total de caracteres
 					}
 					_coma
@@ -479,7 +579,8 @@
 					{
 						if( $3.th > $6.type )
 						{
-							//toofew
+							 msgError(ERR::TOOFEW_PARAMS, &yylval);
+							 exit(-1);
 						}
 					}
 					_pard
@@ -522,8 +623,8 @@
 
 	Format_Expr : 	%empty
 					{
-						// esto no es el caso base!
-						// es el caso trivial en el que no hay que hacer nada
+						// esto NO es el caso base!
+						// es el caso TRIVIAL en el que no hay que hacer nada
 						// no hay cadena de formato, es un printf sin parametros
 
 						$$.type = 0;
@@ -546,12 +647,6 @@
 
 						$$.type = 1;
 
-						/*
-							ddfff
-							1234
-							55555
-			
-						*/
 
 						// if none were needed and you gave me 1, toomany
 						if( $-1.th == 0 )
@@ -788,6 +883,7 @@
 					Esimple
 					_cord
 					{
+						// desgranar tipo
 						$$.type = ttypes.t.at($1.type).subType;
 						//fprintf(stderr, "$1.type = %d ¦¦ $1.type.subType = %d\n", $1.type, $$.type);
 
@@ -801,20 +897,21 @@
 						porque esto se va a ejecutar varias veces. Siempre va a dar TOOFEW.
 						*/
 
-						// Register name
-						$$.lex = "%" + to_string(nextTemp++);
+	
+						$$.lex = tmp( $$.type, true, &yylval );
+
 						//fprintf(stderr, "$$.lex = %s (%d)\n", $$.lex.c_str(), nextTemp-1);
 
 
 						// Esimple operations (res está en lex)
 						$$.cod += $4.cod;
+						// Derreferenciamos el resultado de ESimple para poder usarlo como indice en getelementptr
+						$$.cod += derref($4.lex, $4.lex, &yylval);
 						
 						$$.cod += $$.lex + " = ";
 
 						// getelementptr... Esimple signature + full_name
-						$$.cod += /*"1"+*/ "getelementptr " + ttypes.t.at($1.type).signature 
-								+ ", " + ttypes.t.at($1.type).signature + "* " 
-								+ $1.lex + ", i64 0, i64 " + $4.lex + "\n";
+						$$.cod += getelementptr(ttypes.signature($1.type), $1.lex, $4.lex) + "\n";
 
 						//$$.cod += "2" + $1.cod + "\n";
 

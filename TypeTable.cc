@@ -5,21 +5,31 @@ extern bool dbg_typ;
 TypeTable::TypeTable()
 {
 	// int
-	this->t.push_back( TType{false, 1, 0, "i32"} );
+	this->t.push_back( TType{false, 4, 0, "i32"} );
 	// float
-	this->t.push_back( TType{false, 1, 1, "float"} );
+	this->t.push_back( TType{false, 4, 1, "float"} );
 	// boolean
 	this->t.push_back( TType{false, 1, 2, "i8"} ); // LLVM doesnt have boolean type, 
 													// but its good to know when an int 
 													// will or won't be greater than 1
 													// for casts. Because C does have bool type.
+	// char
+	this->t.push_back( TType{false, 1, 3, "i8"} ); // LLVM doesnt have char type
 }
 
-unsigned TypeTable::create(const unsigned size, const unsigned subType, const string signature)
+unsigned TypeTable::create(const unsigned dim, const unsigned subType)
 {
+	string signature = "[" + to_string(dim) + " x " + this->t.at(subType).signature + "]";
+	unsigned size = dim * this->t.at(subType).size;	
+
 	TType newtype{true, size, subType, signature};
 	this->t.push_back(newtype);
 	return this->t.size()-1;
+}
+
+string TypeTable::signature(const unsigned type) const
+{
+	return this->t.at(type).signature;
 }
 
 /*
@@ -35,6 +45,7 @@ bool TypeTable::addSignature(const unsigned id, const string sign)
 	return true;
 }
 */
+
 
 const string TypeTable::str() const
 {
