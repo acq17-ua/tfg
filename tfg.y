@@ -127,7 +127,7 @@
 
 		new_reg = tmp(type, temp.is_pointer(id), y);
 
-		string cod = new_reg + " = load " + sign + ", " + sign + "* " + reg;
+		string cod = new_reg + " = load " + sign + ", " + sign + "* " + reg + "\n";
 
 		return cod;
 	}
@@ -541,14 +541,18 @@
 					_pard
 					_pyc
 					{
+						$$.cod = $6.cod;
+						$$.cod += derref($6.lex, $6.lex, &yylval);
+
 						//printf("le size: (%s) = %d\n", $3.lex.c_str(), $3.th);
 						 									// -2 por las comillas, +1 por el caracter nulo 
 						unsigned format_type = ttypes.create($3.th, CHAR);
-
+						
+						printf("printf representin\n");
 						string t1 = tmp(format_type, true, &yylval);
 						string t2 = tmp(pCH_R, &yylval);
 
-						$$.cod = t1 + " = alloca " + ttypes.signature(format_type) + "\n" 			// reservar para la cadena
+						$$.cod += t1 + " = alloca " + ttypes.signature(format_type) + "\n" 			// reservar para la cadena
 									+ "store " + ttypes.signature(format_type) + " c" + $3.lex;  	// $3.lex ya tiene las comillas
 
 						$$.cod.insert($$.cod.length()-1, "\\00"); // LLVM requiere el caracter nulo explicito
@@ -558,10 +562,6 @@
 						$$.cod += t2 + " = " + getelementptr(ttypes.signature(format_type), t1, "0") + "\n";
 
 						//$$.cod += func_call("@printf", )
-
-						
-						
-
 
 						if( dbg_sem )
 							fprintf(stderr, "{I - printf} : \n\"\n%s\n\"\n", $$.cod.c_str());
@@ -695,7 +695,7 @@
 						}
 
 						$$.type = $4.type;
-						$$.cod = $1.cod;
+						$$.cod = $1.cod + $4.cod;
 						$$.lex = $1.lex;
 
 						if( dbg_sem )
@@ -897,7 +897,6 @@
 						porque esto se va a ejecutar varias veces. Siempre va a dar TOOFEW.
 						*/
 
-	
 						$$.lex = tmp( $$.type, true, &yylval );
 
 						//fprintf(stderr, "$$.lex = %s (%d)\n", $$.lex.c_str(), nextTemp-1);
