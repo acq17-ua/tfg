@@ -4,15 +4,17 @@ extern bool dbg_typ;
 
 TypeTable::TypeTable()
 {
-	// int
-	this->t.push_back( TType{false, 4, 0, "i32"} );
-	// float
-	this->t.push_back( TType{false, 4, 1, "float"} );
 	// boolean
-	this->t.push_back( TType{false, 1, 2, "i8"} ); // LLVM doesnt have boolean type, 
+	this->t.push_back( TType{false, 1, 0, "i8"} ); // LLVM doesnt have boolean type, 
 													// but its good to know when an int 
 													// will or won't be greater than 1
 													// for casts. Because C does have bool type.
+
+	// int
+	this->t.push_back( TType{false, 4, 1, "i32"} );
+	// float
+	this->t.push_back( TType{false, 4, 2, "double"} );
+
 	// char
 	this->t.push_back( TType{false, 1, 3, "i8"} ); // LLVM doesnt have char type
 }

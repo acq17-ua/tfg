@@ -91,7 +91,7 @@ const Symbol* SymbolTable::get(const string q)
 string SymbolTable::str() const
 {
 	string s = "";
-	s += "Name \t\t Full-name \t\t Type id"/* \t\t Addr \t\t Size\n"*/;
+	s += "Name \t\t Full-name \t\t Type id\n"/* \t\t Addr \t\t Size\n"*/;
 	s += "================================================================================\n\n";
 
 	for( const auto& y : this->scope_syms )

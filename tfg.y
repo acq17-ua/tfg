@@ -36,16 +36,19 @@
 	Registry temp(384);
 	TypeTable ttypes;
 
+	// did we use these functions? if so, an import will be added at the end of the generated code
+	bool PRINTF = false, SCANF = false;
+
 	// Registros de los tipos basicos, para agilizar
-	const Register BOOL_R 	= {BOOL,  1, false};
-	const Register CH_R 	= {CHAR,  1, false};
-	const Register INT_R 	= {INT,   4, false};
-	const Register FP_R 	= {FLOAT, 4, false};
+	const Register  BOOL_R 	= { BOOL, 1, false};
+	const Register    CH_R 	= { CHAR, 1, false};
+	const Register   INT_R 	= {  INT, 4, false};
+	const Register    FP_R 	= {FLOAT, 4, false};
 	// y punteros
-	const Register pBOOL_R 	= {BOOL,  1, true};
-	const Register pCH_R 	= {CHAR,  1, true};
-	const Register pINT_R 	= {INT,   4, true};
-	const Register pFP_R 	= {FLOAT, 4, true};
+	const Register pBOOL_R 	= { BOOL, 1, true};
+	const Register   pCH_R 	= { CHAR, 1, true};
+	const Register  pINT_R 	= {  INT, 4, true};
+	const Register   pFP_R 	= {FLOAT, 4, true};
 
 	string parse_literal_string(string full, unsigned& true_str_len)
 	{
@@ -122,24 +125,118 @@
 		return temp.new_tmp(r);
 	}
 
-	string derref(const string reg, string& dst, const TOKEN* y)
+	string derref(const string& src, string& dst, const unsigned src_type, const TOKEN* y)
 	{
-		// from "%2" to 2
-		if( reg[0] != '%' )
+		// if u gave me a literal value
+		if( src[0] != '%' )
 		{
-			dst = reg;
+			dst = src;
 			return "";
 		}			
+		
+		if( dbg_sem )
+			fprintf(stderr, "Derref did: src = '%s' ", src.c_str());
 
-		unsigned id = stoi(reg.substr(1));
-		unsigned type = temp.type(id);
-		string sign = ttypes.signature(type);
+		string sign = ttypes.signature(src_type);
 
-		dst = tmp(type, temp.is_pointer(id), y);
+		printf("%s %d\n", sign.c_str(), src_type);
+		string cod = " = load " + sign + ", " + sign + "* " + src + "\n";
 
-		string cod = dst + " = load " + sign + ", " + sign + "* " + reg + "\n";
+		dst = tmp(src_type, false, y);
+
+		cod = dst + cod;
+
+		if( dbg_sem )
+		{
+			fprintf(stderr, "| dst = '%s' | type = %d\n", dst.c_str(), src_type);
+		}
 
 		return cod;
+	}
+
+	constexpr unsigned k( unsigned a, unsigned b ) { return ( a<<8 | b ); }
+	string fix_types( TOKEN* l, TOKEN* r, unsigned& final_type, TOKEN* yylval )
+	{
+		/*
+				i*i = i
+				i*b = i
+				i*f = f
+
+				f*f = f
+				f*i = f
+				f*b = f
+
+				b*b = i
+				b*i = i
+				b*f = f
+		*/
+
+		string cod, aux;
+
+		switch( k(l->type, r->type) )
+		{
+			case k(INT, INT):
+			case k(BOOL, BOOL):
+			case k(FLOAT, FLOAT):
+				// peace and love on planet Earth
+				final_type = l->type;
+				return cod;
+
+			case k(INT, BOOL):
+
+				aux = tmp(INT_R, yylval );
+				cod += aux + " = zext i8 " + r->lex + " to i32\n";
+				r->lex = aux;
+				final_type = INT;
+				return cod;
+
+			case k(INT, FLOAT):
+
+				aux = tmp(FP_R, yylval );
+				cod += aux + " = sitofp i32 " + l->lex + " to double\n";
+				l->lex = aux;
+				final_type = FLOAT;
+				return cod;
+
+			case k(BOOL, INT):
+
+				aux = tmp(INT_R, yylval );
+				cod += aux + " = zext i8 " + l->lex + " to i32\n";
+				l->lex = aux;
+				final_type = INT;
+				return cod;
+				
+
+			case k(BOOL, FLOAT):
+
+				aux = tmp(FP_R, yylval );
+				cod += aux + " = sitofp i8 " + l->lex + " to double\n";
+				l->lex = aux;
+				final_type = FLOAT;
+				return cod;
+
+			case k(FLOAT, INT):
+
+				aux = tmp(FP_R, yylval );
+				cod += aux + " = sitofp i32 " + r->lex + " to double\n";
+				r->lex = aux;
+				final_type = FLOAT;
+				return cod;
+
+			case k(FLOAT, BOOL):
+
+				aux = tmp(FP_R, yylval );
+				cod += aux + " = sitofp i8 " + r->lex + " to double\n";
+				r->lex = aux;
+				final_type = FLOAT;
+				return cod;
+
+			default:
+				fprintf(stderr, "BUG: YOOOUU trieed to fix the types for an operation and you gave me l-%d | r-%d.\nwhat the fuck :(\n", l->type, r->type);
+				exit(-1);
+		}
+		return "";
+
 	}
 
 %}
@@ -152,6 +249,11 @@
 					FVM
 					{
 						$$.cod = $2.cod;
+
+						if( PRINTF )
+							$$.cod += "declare i32 @printf(i8* noundef, ...)\n";
+						if( SCANF )
+							$$.cod += "declare i32 @scanf(i8* noundef, ...)\n";
 
 						fprintf(stderr, "\n--------\nTRANSLATION\n--------\n%s", $$.cod.c_str());
 
@@ -264,8 +366,9 @@
 	DVar 		: 	Tipo
 					{
 						$$.addr = $0.addr; 	// DVAR_LOCATION
-						$$.th = $1.th; 		// tipo int, float
+						$$.th = $1.type; 		// tipo int, float
 						$$.prefix = $0.prefix;
+						//printf("DVar pasa abajo th = %d\n", $$.th);
 					}
 					LIdent 
 					_pyc
@@ -282,6 +385,7 @@
 						$$.addr = $0.addr; 	// DVAR_LOCATION
 						$$.th = $0.th; 		// tipo int, float
 						$$.prefix = $0.prefix;
+						//printf("Lident pasa abajo th %d\n", $$.th);
 					}
 					Variable
 					{
@@ -301,6 +405,7 @@
 	Variable 	: 	_id
 					{
 						$$.th = $0.th;		// tipo int, float
+						//printf("Variable pasa abajo th = %d\n",$$.th);
 					}
 					V
 					{
@@ -370,18 +475,16 @@
 	V 			: 	%empty
 					{
 						$$.type = $0.th; // tipo int, float
-						//$$.cod = ttypes.signature($$.type); // "int", "float"
-						//$$.cod = $0.cod; // "i32" "float"
 
 						if(dbg_sem)
-							fprintf(stderr, "{V-empty} : \"%s\"\n", $$.cod.c_str());
+							fprintf(stderr, "{V-empty} : type = %d \n\"%s\"\n", $$.type, $$.cod.c_str());
 					}
 				
 				| 	_cori
 					_nentero
 					_cord
 					{
-						printf("stoi V1 recibe: %s \n", $2.lex.c_str());
+						printf("stoi recibe %s\n", $2.lex.c_str());
 						int dim = stoi(($2.lex));
 						if( dim < 1 )
 						{
@@ -390,14 +493,13 @@
 						}
 
 						$$.th = $0.th;
-						//$$.cod = $0.cod; // "i32" "float"
-
-						// add self to type, then send down
-						//$$.th = ttypes.create(dim * (ttypes.t.at($0.th).size), $0.th);
+						//printf("V de dimension %d pasa abajo type=%d\n", dim, $$.th);
 					}
 					V
 					{
 						// pass final type back up
+
+						printf("stoi recibe %s\n", $2.lex.c_str());
 						int dim = stoi($2.lex);
 						$$.type = ttypes.create( dim, $5.type );
 
@@ -457,6 +559,7 @@
 							!($1.type == INT && $3.type == BOOL) &&
 							!($1.type == FLOAT && $3.type == BOOL))
 						{
+							printf("Types for assignment: %d and %d\n", $1.type, $3.type );
 							msgError(ERR::TYPES_ASIG, &$2);
 							exit(-1);
 						}
@@ -550,8 +653,11 @@
 					_pard
 					_pyc
 					{
+						PRINTF = true;
+
 						$$.cod = $6.cod;
-						$$.cod += derref($6.lex, $6.lex, &yylval);
+						printf("$6.lex = %s\n", $6.lex.c_str());
+						$$.cod += derref($6.lex, $6.lex, $6.type, &yylval);
 
 						unsigned format_type = ttypes.create($3.th, CHAR);
 						
@@ -576,6 +682,11 @@
 						$$.cod += t_pointertostart + " = " + getelementptr(format_type, t_string, "0");
 
 						//$$.cod += func_call("@printf", )
+						// TODO
+						// pasar los parametros es complicaete porque cada uno tiene su traducción (un registro)
+						// y ademas hay que pasar su info de alguna manera a las funciones para que comprueben que son correctos
+
+						$$.cod += "call i32 (i8*, ...) @printf(i8* " + t_pointertostart + ", " + ttypes.signature($6.type) + " " + $6.lex + ")\n";
 
 						if( dbg_sem )
 							fprintf(stderr, "{I - printf} : \n\"\n%s\n\"\n", $$.cod.c_str());
@@ -641,7 +752,7 @@
 						// es el caso TRIVIAL en el que no hay que hacer nada
 						// no hay cadena de formato, es un printf sin parametros
 
-						$$.type = 0;
+						$$.th = 0;
 						if( $-1.th > $$.type )
 						{
 							// toofew (in fact none), error out
@@ -659,7 +770,9 @@
 					{
 						// ESTO es el caso base
 
-						$$.type = 1;
+						$$.th = 1;
+
+						$$.type = $1.type;
 
 
 						// if none were needed and you gave me 1, toomany
@@ -671,26 +784,29 @@
 							exit(-1);
 						}
 
-						if( $1.type != format_type($-1.cod[$$.type-1]) )
+						if( $1.type != format_type($-1.cod[$$.th-1]) )
 						{
 							// mismatched types
 							// semantic error
+							fprintf(stderr, "Types given: %d and %d\n", $1.type, format_type($-1.cod[$$.th-1]));
 							msgError(ERR::TYPES_PARAMS, &yylval);
 							exit(-1);
 						}
 
 						$$.cod = $1.cod;
 						$$.lex = $1.lex;
-
-						if( dbg_sem )
+						
+						if( dbg_sem ) {
 							fprintf(stderr, "{FE - E} : param count -> %d of %d\n\"\n%s\n\"\n", $$.type, $-1.th, $$.cod.c_str());
+							fprintf(stderr, "\" lex = %s\n", $$.lex.c_str());
+						}
 					}
 
 				| 	Format_Expr
 					_coma
 					{
 						// one too many parameters
-						if( $-1.th == $1.type )
+						if( $-1.th == $1.th )
 						{
 							// toomany (i think its right to put it here)
 							fprintf(stderr, "hooo\n");
@@ -700,10 +816,11 @@
 					}
 					Expr
 					{
-						if( $4.type != format_type($-1.cod[$$.type-1]) )
+						if( $4.type != format_type($-1.cod[$$.th-1]) )
 						{
 							// mismatched types
 							// semantic error
+							fprintf(stderr, "Types given: %d and %d\n", $4.type, format_type($-1.cod[$$.th-1]));
 							msgError(ERR::TYPES_PARAMS, &yylval);
 							exit(-1);
 						}
@@ -775,10 +892,25 @@
 					_opmd
 					Factor
 					{
-						$$.cod = "OPMD NOT IMPLEMENTED\n";
+						$$.cod += $1.cod + $3.cod;
+
+						unsigned res_type;
+						$$.cod += fix_types( &$1, &$3, res_type, &yylval );
+					
+						$$.lex = tmp( res_type, false, &yylval );
+
+						$$.cod += $$.lex + " = "; 
+
+						if( res_type == FLOAT )
+							$$.cod += "f";
+
+						$$.type = res_type;
+
+						$$.cod += "mul " + ttypes.signature(res_type) + " " + $1.lex + ", " + $3.lex + "\n";
+						printf("%s\n", $$.cod.c_str());
 
 						if( dbg_sem )
-							fprintf(stderr, "{T - opmd} : \n\"\n%s\n\"\n", $$.cod.c_str());
+							fprintf(stderr, "{T - opmd} : type = %d \n\"\n%s\n\"\n", $$.type, $$.cod.c_str());
 					}
 
 				| 	Factor
@@ -815,8 +947,12 @@
 
 				| 	_nreal
 					{
+						//$$.lex = tmp(FP_R, &yylval);
+	
 						$$.lex = $1.lex;
-						$$.cod = "";  		// aqui lo mismo
+						// LLVM es extremadamente quejica con los literales flotantes
+						// hay que recogerlos como double y luego dejarle a el que se aclare para pasarlo a float
+						//$$.cod = $$.lex + " = fptrunc double " + $1.lex + " to float\n"; 
  						$$.type = FLOAT;
 
 						if( dbg_sem )
@@ -921,12 +1057,12 @@
 						// Esimple operations (res está en lex)
 						$$.cod += $4.cod;
 						// Derreferenciamos el resultado de ESimple para poder usarlo como indice en getelementptr
-						$$.cod += derref($4.lex, $4.lex, &yylval);
+						$$.cod += derref($4.lex, $4.lex, $$.type, &yylval);
 						
 						$$.cod += $$.lex + " = ";
 
 						// getelementptr... Esimple + full_name
-						$$.cod += getelementptr($1.type, $1.lex, $4.lex) + "\n";
+						$$.cod += getelementptr($1.type, $1.lex, $4.lex);
 
 						//$$.cod += "2" + $1.cod + "\n";
 
