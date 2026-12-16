@@ -91,7 +91,7 @@
 			case 'd':
 				return INT;
 			case 'f':
-				return FLOAT;
+				return DOUBLE;
 			default:
 				return -1;
 		}
@@ -170,7 +170,7 @@
 
 		if( dbg_sem )
 		{
-			fprintf(stderr, "| dst = '%s' | type = %d\n", dst.c_str(), src_type);
+			fprintf(stderr, "Derref'd: '%s' -> '%s' | type = %d\n", src.c_str(), dst.c_str(), src_type);
 		}
 
 		return cod;
@@ -193,7 +193,7 @@
 	}
 
 	constexpr unsigned k( unsigned a, unsigned b ) { return ( a<<8 | b ); }
-	string fix_types( TOKEN* l, TOKEN* r, unsigned& final_type, TOKEN* yylval )
+	string fix_types( TOKEN* l, TOKEN* r, unsigned& final_type, TOKEN* y )
 	{
 		/*
 				i*i = i
@@ -211,6 +211,12 @@
 
 		string cod, aux;
 
+		if( temp.is_pointer(l->lex) )
+			cod += derref( l->lex, l->lex, l->type, y );
+
+		if( temp.is_pointer(r->lex) )
+			cod += derref( r->lex, r->lex, r->type, y );
+
 		switch( k(l->type, r->type) )
 		{
 			case k(INT, INT):
@@ -222,7 +228,7 @@
 
 			case k(INT, BOOL):
 
-				aux = tmp(INT_R, yylval );
+				aux = tmp( INT_R, y );
 				cod += aux + " = zext i8 " + r->lex + " to " + ttypes.signature(INT) + "\n";
 				r->lex = aux;
 				final_type = INT;
@@ -230,7 +236,7 @@
 
 			case k(INT, FLOAT):
 
-				aux = tmp(DOUB_R, yylval );
+				aux = tmp(DOUB_R, y );
 				cod += aux + " = sitofp i32 " + l->lex + " to " + ttypes.signature(DOUBLE) + "\n";
 				l->lex = aux;
 				final_type = DOUBLE;
@@ -238,7 +244,7 @@
 
 			case k(BOOL, INT):
 
-				aux = tmp(INT_R, yylval );
+				aux = tmp(INT_R, y );
 				cod += aux + " = zext i8 " + l->lex + " to "  + ttypes.signature(INT) + "\n";
 				l->lex = aux;
 				final_type = INT;
@@ -247,7 +253,7 @@
 
 			case k(BOOL, FLOAT):
 
-				aux = tmp(DOUB_R, yylval );
+				aux = tmp(DOUB_R, y );
 				cod += aux + " = sitofp i8 " + l->lex + " to " + ttypes.signature(DOUBLE) + "\n";
 				l->lex = aux;
 				final_type = DOUBLE;
@@ -255,7 +261,7 @@
 
 			case k(FLOAT, INT):
 
-				aux = tmp(DOUB_R, yylval );
+				aux = tmp(DOUB_R, y );
 				cod += aux + " = sitofp i32 " + r->lex + " to " + ttypes.signature(DOUBLE) + "\n";
 				r->lex = aux;
 				final_type = DOUBLE;
@@ -263,7 +269,7 @@
 
 			case k(FLOAT, BOOL):
 
-				aux = tmp(DOUB_R, yylval );
+				aux = tmp(DOUB_R, y );
 				cod += aux + " = sitofp i8 " + r->lex + " to " + ttypes.signature(DOUBLE) + "\n";
 				r->lex = aux;
 				final_type = DOUBLE;
@@ -697,11 +703,12 @@
 				| 	_printf
 					_pari
 					_format
+					_coma
 					{
+						// lista de parametros con la forma d*f*
 						$$.cod = parse_literal_string($3.lex, $3.th);
 						$$.th = $$.cod.length();    // numero total de parametros requeridos
 					}
-					_coma
 					Format_Expr
 					{
 						if( $4.th > $6.type )
@@ -717,9 +724,8 @@
 						PRINTF = true;
 
 						$$.cod = $6.cod;
-						printf("$6.lex = %s\n", $6.lex.c_str());
-						$$.cod += derref($6.lex, $6.lex, $6.type, &yylval);
 
+						// build string
 						unsigned format_type = ttypes.create($3.th, CHAR);
 						
 						string t_string = tmp(format_type, true, &yylval);
@@ -747,7 +753,8 @@
 						// pasar los parametros es complicaete porque cada uno tiene su traducción (un registro)
 						// y ademas hay que pasar su info de alguna manera a las funciones para que comprueben que son correctos
 
-						$$.cod += "call i32 (i8*, ...) @printf(i8* " + t_pointertostart + ", " + ttypes.signature($6.type) + " " + $6.lex + ")\n";
+						tmp(INT_R, &yylval);
+						$$.cod += "call i32 (i8*, ...) @printf(i8* " + t_pointertostart + ", " + $6.lex + ")\n";
 
 						if( dbg_sem )
 							fprintf(stderr, "{I - printf} : \n\"\n%s\n\"\n", $$.cod.c_str());
@@ -814,92 +821,116 @@
 						// no hay cadena de formato, es un printf sin parametros
 
 						$$.th = 0;
-						if( $-1.th > $$.type )
+						if( $0.th > $$.th )
 						{
 							// toofew (in fact none), error out
 							msgError(ERR::TOOFEW_PARAMS, &yylval);
-							exit(-1);;
+							exit(-1);
 						}
 
 						$$.cod = "";
+						$$.lex = "";
 
 						if( dbg_sem )
 							fprintf(stderr, "{FE - empty} : \n\"\n%s\n\"\n", $$.cod.c_str());
 					}
 				
+
+
+
 				|	Expr
 					{
 						// ESTO es el caso base
 
-						$$.th = 1; // refers to param count, NOT type
+						$$.th = 1; 	// indicates how many parameters have been received
+									// and doubles as an index in the parameter string "dfdfdfdf"
 
 						$$.cod = $1.cod;
-	
 						$$.type = $1.type;
 
-						$$.lex = $1.lex;
+						$$.cod += derref( $1.lex, $$.lex, $1.type, &yylval );
 
 						if( $$.type == FLOAT ) 
 						{
-							$$.cod += derref( $1.lex, $$.lex, FLOAT, &yylval );
 							$$.cod += fp2double($$.lex, &yylval);
 							$$.type = DOUBLE;
 						}
 
+						$$.lex = ttypes.signature($$.type) + " " + $$.lex;
 
 						// if none were needed and you gave me 1, toomany
-						if( $-1.th == 0 )
+						if( $0.th == 0 )
 						{
-							fprintf(stderr, "{FE - E} : param count -> %d of %d\n", $$.type, $-1.th);
-							fprintf(stderr, "eheeere\n");
+							fprintf(stderr, "(!) {FE - FE,E} : param count -> %d of %d\n", $$.th, $0.th);
 							msgError(ERR::TOOMANY_PARAMS, &yylval);
 							exit(-1);
 						}
 
-						if( $1.type != format_type($-1.cod[$$.th-1]) )
+						// mismatched types
+						unsigned expected_type = format_type( $0.cod[$$.th-1] );
+						if( $1.type != expected_type )
 						{
-							// mismatched types
-							// semantic error
-							fprintf(stderr, "Types given: %d and %d\n", $1.type, format_type($-1.cod[$$.th-1]));
+							fprintf(stderr, "(!) Expected type %d but got %d\n", expected_type, $1.type);
 							msgError(ERR::TYPES_PARAMS, &yylval);
 							exit(-1);
 						}
 
-						if( dbg_sem ) {
-							fprintf(stderr, "{FE - E} : param count -> %d of %d\n\"\n%s\n\"\n", $$.type, $-1.th, $$.cod.c_str());
-							fprintf(stderr, "\" lex = %s\n", $$.lex.c_str());
+						if( dbg_sem )
+						{
+							fprintf(stderr, "{FE - E} : Expr (%d) '%s' for param %d/%d \"%c\"\n", $1.type, $1.lex.c_str(), $$.th, (int)$0.cod.length(), $0.cod[$$.th-1]);
 						}
 					}
+
+
+
+
 
 				| 	Format_Expr
 					_coma
 					{
 						// one too many parameters
-						if( $-1.th == $1.th )
+						if( $1.th >= $0.th )
 						{
-							// toomany (i think its right to put it here)
-							fprintf(stderr, "hooo\n");
 							msgError(ERR::TOOMANY_PARAMS, &yylval);
 							exit(-1);
 	 					}
 					}
 					Expr
 					{
-						if( $4.type != format_type($-1.cod[$$.th-1]) )
+						$$.cod = $1.cod + $4.cod;				
+		
+						// printf cannot receive a pointer
+
+						$$.cod += derref($4.lex, $4.lex, $4.type, &yylval ); // stores new name in $4.lex and changes type
+
+						$$.type = $4.type;
+						$$.lex = $4.lex;
+
+						printf("expr %s (%d)\n", $4.lex.c_str(), $$.type );
+
+						if( $$.type == FLOAT ) 
+						{
+							printf("it is my understanding that %s is of type FLOAT (%d)\n", $$.lex.c_str(), $$.type);
+							$$.cod += fp2double($$.lex, &yylval);
+							$$.type = DOUBLE;
+						}
+						
+						$$.lex = ttypes.signature($$.type) + " " + $$.lex;
+
+						if( $$.type != format_type($0.cod[$$.th]) )
 						{
 							// mismatched types
 							// semantic error
-							fprintf(stderr, "Types given: %d and %d\n", $4.type, format_type($-1.cod[$$.th-1]));
+							fprintf(stderr, "Types given: %d and %d\n", $$.type, format_type($0.cod[$$.th]));
 							msgError(ERR::TYPES_PARAMS, &yylval);
 							exit(-1);
 						}
 
-						$$.type = $4.type;
-						$$.cod = $1.cod + $4.cod;
-						$$.lex = $1.lex;
+						$$.th = $1.th + 1;
+						$$.lex = $1.lex + ", " + $$.lex;
 
 						if( dbg_sem )
-							fprintf(stderr, "{FE - E} : param count -> %d of %d\n\"\n%s\n\"", $$.type, $-1.th, $$.cod.c_str());
+							fprintf(stderr, "{FE - FE,E} : param count -> %d of %d\n\"\n%s\n\"", $$.th, $0.th, $$.cod.c_str());
 
 					}
 				;
