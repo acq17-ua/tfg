@@ -13,10 +13,13 @@ TypeTable::TypeTable()
 	// int
 	this->t.push_back( TType{false, 4, 1, "i32"} );
 	// float
-	this->t.push_back( TType{false, 4, 2, "double"} );
+	this->t.push_back( TType{false, 4, 2, "float"} );
 
 	// char
 	this->t.push_back( TType{false, 1, 3, "i8"} ); // LLVM doesnt have char type
+
+	// double (para cast, para printf)
+	this->t.push_back( TType{false, 8, 4, "double"} ); // printf is a little bitch
 }
 
 unsigned TypeTable::create(const unsigned dim, const unsigned subType)

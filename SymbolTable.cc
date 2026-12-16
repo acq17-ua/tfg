@@ -153,12 +153,21 @@ bool Registry::space_for(const Register r) const
 	return ( this->free_space >= r.size );
 }
 
-unsigned Registry::type(const unsigned id) const
+int Registry::type(const string id) const
 {
-	return this->scope_temps[id].type;
+	if( id[1] < '0' || id[1] > '9' )
+		return -1;
+
+	unsigned numeric_id = stoi(id.substr(1));
+	return this->scope_temps[numeric_id].type;
 }
 
-bool Registry::is_pointer(const unsigned type) const
+bool Registry::is_pointer(const string id) const
 {
-	return this->scope_temps[type].pointer;
+	if( id[1] < '0' || id[1] > '9' )
+		return true;
+
+	unsigned numeric_id = stoi(id.substr(1));
+
+	return this->scope_temps[numeric_id].pointer;
 }

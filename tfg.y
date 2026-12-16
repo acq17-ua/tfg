@@ -10,6 +10,7 @@
 	#include "comun.h"
 	#include <sstream>
 	#include <fstream>
+	#include <regex>
 
 	string output_filename = "./outputs.ll";
 
@@ -44,21 +45,34 @@
 	const Register    CH_R 	= { CHAR, 1, false};
 	const Register   INT_R 	= {  INT, 4, false};
 	const Register    FP_R 	= {FLOAT, 4, false};
+	const Register 	DOUB_R  = {DOUBLE,8, false};
 	// y punteros
 	const Register pBOOL_R 	= { BOOL, 1, true};
 	const Register   pCH_R 	= { CHAR, 1, true};
 	const Register  pINT_R 	= {  INT, 4, true};
 	const Register   pFP_R 	= {FLOAT, 4, true};
+	const Register pDOUB_R  = {DOUBLE,8, true};
 
-	string parse_literal_string(string full, unsigned& true_str_len)
+	string parse_literal_string(string& full, unsigned& true_str_len)
 	{
 		string parsed = "";
 		true_str_len = full.length()-1;
 
-		for( int i=0; i<full.length(); i++ ) 
+		size_t i = 0;
+		while( full[i] != '\0' )
 		{
+			// retreive %d, %f...
 			if( full[i] == '%' )
-				parsed += full[++i];
+				parsed += full[i+1];
+
+			// swap \n out for \0A
+			else if( full[i] == '\\' && full[i+1] == 'n' )
+			{
+				full[i+1] = '0';
+				full.insert(i+2, "A");
+				true_str_len--;
+			}
+			i++;
 		}
 
 		if(dbg_sem)
@@ -132,7 +146,15 @@
 		{
 			dst = src;
 			return "";
-		}			
+		}
+
+		// if you gave me a symbol or register that wasnt a pointer
+		if( !temp.is_pointer(src) )
+		{
+			dst = src;
+			return "";
+		}
+		 
 		
 		if( dbg_sem )
 			fprintf(stderr, "Derref did: src = '%s' ", src.c_str());
@@ -151,6 +173,22 @@
 			fprintf(stderr, "| dst = '%s' | type = %d\n", dst.c_str(), src_type);
 		}
 
+		return cod;
+	}
+
+	string fp2double( string& reg, const TOKEN* y )
+	{
+		string cod = " = fpext float " + reg + " to double\n";
+		reg = tmp(DOUBLE, false, y);
+		cod = reg + cod;
+		return cod;
+	}
+
+	string double2fp( string& reg, const TOKEN* y )
+	{
+		string cod = " = fptrunc double " + reg + " to float\n";
+		reg = tmp(FLOAT, false, y);
+		cod = reg + cod;
 		return cod;
 	}
 
@@ -185,23 +223,23 @@
 			case k(INT, BOOL):
 
 				aux = tmp(INT_R, yylval );
-				cod += aux + " = zext i8 " + r->lex + " to i32\n";
+				cod += aux + " = zext i8 " + r->lex + " to " + ttypes.signature(INT) + "\n";
 				r->lex = aux;
 				final_type = INT;
 				return cod;
 
 			case k(INT, FLOAT):
 
-				aux = tmp(FP_R, yylval );
-				cod += aux + " = sitofp i32 " + l->lex + " to double\n";
+				aux = tmp(DOUB_R, yylval );
+				cod += aux + " = sitofp i32 " + l->lex + " to " + ttypes.signature(DOUBLE) + "\n";
 				l->lex = aux;
-				final_type = FLOAT;
+				final_type = DOUBLE;
 				return cod;
 
 			case k(BOOL, INT):
 
 				aux = tmp(INT_R, yylval );
-				cod += aux + " = zext i8 " + l->lex + " to i32\n";
+				cod += aux + " = zext i8 " + l->lex + " to "  + ttypes.signature(INT) + "\n";
 				l->lex = aux;
 				final_type = INT;
 				return cod;
@@ -209,26 +247,26 @@
 
 			case k(BOOL, FLOAT):
 
-				aux = tmp(FP_R, yylval );
-				cod += aux + " = sitofp i8 " + l->lex + " to double\n";
+				aux = tmp(DOUB_R, yylval );
+				cod += aux + " = sitofp i8 " + l->lex + " to " + ttypes.signature(DOUBLE) + "\n";
 				l->lex = aux;
-				final_type = FLOAT;
+				final_type = DOUBLE;
 				return cod;
 
 			case k(FLOAT, INT):
 
-				aux = tmp(FP_R, yylval );
-				cod += aux + " = sitofp i32 " + r->lex + " to double\n";
+				aux = tmp(DOUB_R, yylval );
+				cod += aux + " = sitofp i32 " + r->lex + " to " + ttypes.signature(DOUBLE) + "\n";
 				r->lex = aux;
-				final_type = FLOAT;
+				final_type = DOUBLE;
 				return cod;
 
 			case k(FLOAT, BOOL):
 
-				aux = tmp(FP_R, yylval );
-				cod += aux + " = sitofp i8 " + r->lex + " to double\n";
+				aux = tmp(DOUB_R, yylval );
+				cod += aux + " = sitofp i8 " + r->lex + " to " + ttypes.signature(DOUBLE) + "\n";
 				r->lex = aux;
-				final_type = FLOAT;
+				final_type = DOUBLE;
 				return cod;
 
 			default:
@@ -237,6 +275,29 @@
 		}
 		return "";
 
+	}
+
+	string arithmetic( string& dst, TOKEN* l, TOKEN* r, string op, unsigned& final_type, TOKEN* y )
+	{
+		string cod = "";
+		
+		cod += fix_types(l, r, final_type, y);
+		
+		dst = tmp( final_type, false, y );
+
+		cod += dst + " = ";
+
+		if( final_type == DOUBLE )
+			cod += "f";
+
+		cod += op + " " + ttypes.signature(final_type) + " " + l->lex + ", " + r->lex + "\n";
+
+		if( final_type == DOUBLE ) {
+			cod += double2fp( dst, y );
+			final_type = FLOAT;
+		}
+		
+		return cod;
 	}
 
 %}
@@ -770,9 +831,20 @@
 					{
 						// ESTO es el caso base
 
-						$$.th = 1;
+						$$.th = 1; // refers to param count, NOT type
 
+						$$.cod = $1.cod;
+	
 						$$.type = $1.type;
+
+						$$.lex = $1.lex;
+
+						if( $$.type == FLOAT ) 
+						{
+							$$.cod += derref( $1.lex, $$.lex, FLOAT, &yylval );
+							$$.cod += fp2double($$.lex, &yylval);
+							$$.type = DOUBLE;
+						}
 
 
 						// if none were needed and you gave me 1, toomany
@@ -793,9 +865,6 @@
 							exit(-1);
 						}
 
-						$$.cod = $1.cod;
-						$$.lex = $1.lex;
-						
 						if( dbg_sem ) {
 							fprintf(stderr, "{FE - E} : param count -> %d of %d\n\"\n%s\n\"\n", $$.type, $-1.th, $$.cod.c_str());
 							fprintf(stderr, "\" lex = %s\n", $$.lex.c_str());
@@ -869,13 +938,12 @@
 					_opas
 					Term
 					{
-						$$.cod = "OPAS NOT IMPLEMENTED\n";
+						$$.cod += $1.cod + $3.cod;
+						$$.cod += arithmetic( $$.lex, &$1, &$3, $2.cod, $$.type, &yylval );
 
 						if( dbg_sem )
 							fprintf(stderr, "{Esimple - opas} : \n\"\n%s\n\"\n", $$.cod.c_str());
 					}
-					
-	
 
 				| 	Term
 					{
@@ -893,21 +961,7 @@
 					Factor
 					{
 						$$.cod += $1.cod + $3.cod;
-
-						unsigned res_type;
-						$$.cod += fix_types( &$1, &$3, res_type, &yylval );
-					
-						$$.lex = tmp( res_type, false, &yylval );
-
-						$$.cod += $$.lex + " = "; 
-
-						if( res_type == FLOAT )
-							$$.cod += "f";
-
-						$$.type = res_type;
-
-						$$.cod += "mul " + ttypes.signature(res_type) + " " + $1.lex + ", " + $3.lex + "\n";
-						printf("%s\n", $$.cod.c_str());
+						$$.cod += arithmetic( $$.lex, &$1, &$3, $2.cod, $$.type, &yylval );
 
 						if( dbg_sem )
 							fprintf(stderr, "{T - opmd} : type = %d \n\"\n%s\n\"\n", $$.type, $$.cod.c_str());

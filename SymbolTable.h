@@ -85,8 +85,8 @@ class Registry
 		// decreases freeSpace
 		string new_tmp(const Register);
 		bool space_for(const Register) const;
-		bool is_pointer(const unsigned type) const;
-		unsigned type(const unsigned id) const;
+		bool is_pointer(const string id) const;
+		int type(const string id) const;
 };
 
 

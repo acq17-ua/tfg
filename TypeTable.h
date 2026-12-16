@@ -12,10 +12,11 @@ struct TType {
 	string signature;
 };
 
-const unsigned BOOL  = 0;
-const unsigned INT   = 1;
-const unsigned FLOAT = 2;
-const unsigned CHAR  = 3;
+const unsigned BOOL   = 0;
+const unsigned INT    = 1;
+const unsigned FLOAT  = 2;
+const unsigned CHAR   = 3;
+const unsigned DOUBLE = 4;
 
 class TypeTable {
 
