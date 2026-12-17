@@ -18,6 +18,7 @@ const unsigned FLOAT  = 2;
 const unsigned CHAR   = 3;
 const unsigned DOUBLE = 4;
 
+
 class TypeTable {
 
 

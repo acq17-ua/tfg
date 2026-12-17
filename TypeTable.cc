@@ -5,7 +5,7 @@ extern bool dbg_typ;
 TypeTable::TypeTable()
 {
 	// boolean
-	this->t.push_back( TType{false, 1, 0, "i8"} ); // LLVM doesnt have boolean type, 
+	this->t.push_back( TType{false, 1, 0, "i1"} ); // LLVM doesnt have boolean type, 
 													// but its good to know when an int 
 													// will or won't be greater than 1
 													// for casts. Because C does have bool type.

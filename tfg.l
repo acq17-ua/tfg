@@ -25,6 +25,8 @@ LD 	[0-9a-zA-Z]
 "int" 		{ return ret(_int); }
 "float" 	{ return ret(_float); }
 "bool" 		{ return ret(_boolean); }
+"true"		{ return ret(_boolval); }
+"false"		{ return ret(_boolval); }
 "printf" 	{ return ret(_printf); }
 "scanf" 	{ return ret(_scanf); }
 "if" 		{ return ret(_if); }
@@ -41,8 +43,8 @@ LD 	[0-9a-zA-Z]
 ";" 	{ return ret(_pyc); }
 "(" 	{ return ret(_pari); }
 ")" 	{ return ret(_pard); }
-"==" 	{ return ret(_opeq, "eq"); }
-"!=" 	{ return ret(_opeq, "ne"); }
+"==" 	{ return ret(_oprel, "eq"); }
+"!=" 	{ return ret(_oprel, "ne"); }
 "<" 	{ return ret(_oprel, "lt"); }
 "<=" 	{ return ret(_oprel, "le"); }
 ">" 	{ return ret(_oprel, "gt"); }
