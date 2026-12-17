@@ -21,7 +21,7 @@
 	extern char* yytext;
 	extern FILE* yyin;
 
-	bool dbg_lex=false, dbg_sem=false, dbg_sym=false, dbg_typ=false;
+	bool dbg_lex=false, dbg_sem=false, dbg_sym=false, dbg_typ=false, dbg_com=false;
 
 	enum DVAR_LOCATION
 	{
@@ -369,7 +369,10 @@
 					}
 					FVM
 					{
-						$$.cod = "; S -> FVM\n";
+						$$.cod = "";
+
+						if( dbg_com )
+							$$.cod = "; S -> FVM\n";
 
 						$$.cod += $2.cod;
 
@@ -378,7 +381,8 @@
 						if( SCANF )
 							$$.cod += "declare i32 @scanf(i8* noundef, ...)\n";
 						
-						$$.cod += "; /S -> FVM\n";
+						if( dbg_com )
+							$$.cod += "; /S -> FVM\n";
 
 						fprintf(stderr, "\n--------\nTRANSLATION\n--------\n%s\n-----------\n", $$.cod.c_str());
 
@@ -396,11 +400,15 @@
 					}
 					FVM
 					{	
-						$$.cod = "; FVM -> DVar DVM\n";
+						$$.cod = "";
+
+						if( dbg_com )
+							$$.cod = "; FVM -> DVar DVM\n";
 
 						$$.cod += $1.cod + $3.cod;
-
-						$$.cod += "; / FVM -> DVar DVM\n";
+						
+						if( dbg_com )
+							$$.cod += "; / FVM -> DVar DVM\n";
 
 						if( dbg_sem )
 							fprintf(stderr, "{FVM-1} : \"%s\"\n", $$.cod.c_str());
@@ -415,11 +423,15 @@
 					}
 					Bloque
 					{
-						$$.cod = "; int main() Bloque\n";
+						$$.cod = "";
+
+						if( dbg_com )
+							$$.cod = "; int main() Bloque\n";
 
 						$$.cod += "define i32 @main()\n" + $6.cod;
 
-						$$.cod += "; / int main() Bloque\n";
+						if( dbg_com )
+							$$.cod += "; / int main() Bloque\n";
 
 						if( dbg_sem )
 							fprintf(stderr, "{FVM-2} : \"%s\"\n", $$.cod.c_str());
@@ -468,11 +480,14 @@
 						tsym = *(tsym.parent);
 						temp = *(temp.parent);
 
-						$$.cod = "; Bloque -> { BDecl SeqInstr }\n";
+						$$.cod = "";
+						if( dbg_com )
+							$$.cod = "; Bloque -> { BDecl SeqInstr }\n";
 	
 						$$.cod += "{" + j + $3.cod + $4.cod + j + "ret i32 0\n}\n";
 
-						$$.cod += "; / Bloque -> { BDecl SeqInstr }\n";
+						if( dbg_com )
+							$$.cod += "; / Bloque -> { BDecl SeqInstr }\n";
 
 						if( dbg_sem )
 							fprintf(stderr, "{Bloque} : \"%s\"\n", $$.cod.c_str());
@@ -486,11 +501,14 @@
 					}
 					DVar
 					{
-						$$.cod = "; BDecl -> BDecl DVar" + j;
+						$$.cod = "";
+						if( dbg_com )
+							$$.cod = "; BDecl -> BDecl DVar" + j;
 
 						$$.cod += $1.cod + $3.cod;
 
-						$$.cod += "; / BDecl -> BDecl DVar" + j;
+						if( dbg_com )
+							$$.cod += "; / BDecl -> BDecl DVar" + j;
 
 						if( dbg_sem )
 							fprintf(stderr, "{BDecl} : \"%s\"\n", $$.cod.c_str());
@@ -499,7 +517,8 @@
 
 		 		| 	%empty
 					{
-						$$.cod = "; -  BDecl -> empty" + j;
+						if( dbg_com )
+							$$.cod = "; -  BDecl -> empty" + j;
 						if( dbg_sem )
 							fprintf(stderr, "{BDecl-empty} : \"%s\"\n", $$.cod.c_str());
 					}
@@ -515,9 +534,14 @@
 					LIdent 
 					_pyc
 					{
-						$$.cod = "; DVar -> Tipo LIdent;" + j;
+						$$.cod = "";
+						if( dbg_com )
+							$$.cod = "; DVar -> Tipo LIdent;" + j;
+						
 						$$.cod += $3.cod;
-						$$.cod += "; / DVar -> Tipo LIdent;" + j;
+						
+						if( dbg_com )
+							$$.cod += "; / DVar -> Tipo LIdent;" + j;
 						if(dbg_sem)
 							fprintf(stderr, "{DVar} : \"%s\"\n", $$.cod.c_str());
 					}
@@ -533,18 +557,28 @@
 					}
 					Variable
 					{
-						$$.cod = "; LIdent -> LIdent, Variable" + j;
+						$$.cod = "";
+						if( dbg_com )
+							$$.cod = "; LIdent -> LIdent, Variable" + j;
+
 						$$.cod += $1.cod + $4.cod;
-						$$.cod += "; / LIdent -> LIdent, Variable" + j;
+
+						if( dbg_com )
+							$$.cod += "; / LIdent -> LIdent, Variable" + j;
 						if(dbg_sem)
 							fprintf(stderr, "{LIdent-1} : \"%s\"\n", $$.cod.c_str());
 					}
 	
 	 			| 	Variable
 					{
-						$$.cod += "; LIdent -> Variable" + j;
+						$$.cod = "";
+						if( dbg_com )
+							$$.cod += "; LIdent -> Variable" + j;
+
 						$$.cod = $1.cod;
-						$$.cod += "; / LIdent -> Variable" + j;
+
+						if( dbg_com )
+							$$.cod += "; / LIdent -> Variable" + j;
 						if(dbg_sem)
 							fprintf(stderr, "{LIdent-2} : \"%s\"\n", $$.cod.c_str());
 					}
@@ -557,7 +591,9 @@
 					}
 					V
 					{
-						$$.cod += "\n; Variable -> _id V" + j;
+						$$.cod = "";
+						if( dbg_com )
+							$$.cod = "\n; Variable -> _id V" + j;
 
 						if( dbg_typ )
 						{
@@ -611,7 +647,8 @@
 							exit(-1);
 						}
 
-						$$.cod += "\n; / Variable -> _id V" + j;
+						if( dbg_com )
+							$$.cod += "\n; / Variable -> _id V" + j;
 
 						if(dbg_sem)
 							fprintf(stderr, "{Variable} : \"%s\"\n", $$.cod.c_str());
@@ -627,7 +664,8 @@
 					{
 						$$.type = $0.th; // tipo int, float
 
-						$$.cod += "\n; -  V -> empty" + j;
+						if( dbg_com )
+							$$.cod += "\n; -  V -> empty" + j;
 
 						if(dbg_sem)
 							fprintf(stderr, "{V-empty} : type = %d \n\"%s\"\n", $$.type, $$.cod.c_str());
@@ -649,7 +687,9 @@
 					}
 					V
 					{
-						$$.cod = "\n; -  V -> [nentero]" + j;
+						$$.cod = "";
+						if( dbg_com )
+							$$.cod = "\n; -  V -> [nentero]" + j;
 
 						// pass final type back up
 
@@ -679,7 +719,10 @@
 
 				| 	%empty
 					{
-						$$.cod = "\n; SeqInstr -> empty" + j;
+						$$.cod = "";
+
+						if( dbg_com )
+							$$.cod = "\n; SeqInstr -> empty" + j;
 
 						if( dbg_sem )
 							fprintf(stderr, "{SeqI - empty} : \n\"\n%s\n\"\n", $$.cod.c_str());
@@ -688,7 +731,9 @@
 
 	Instr 		: 	_pyc
 					{
-						$$.cod = "\n; Instr -> ;" + j;
+						$$.cod = "";
+						if( dbg_com )
+							$$.cod = "\n; Instr -> ;" + j;
 
 						if( dbg_sem )
 							fprintf(stderr, "{I - empty} : \n\"\n%s\n\"\n", $$.cod.c_str());
@@ -697,10 +742,14 @@
 				
 				| 	Bloque
 					{
-						$$.cod = "\n; Instr -> Bloque" + j;
+						$$.cod = "";
+						if( dbg_com )
+							$$.cod = "\n; Instr -> Bloque" + j;
 
 						$$.cod += $1.cod;
-						$$.cod += "; / Instr -> Bloque" + j;
+
+						if( dbg_com )
+							$$.cod += "; / Instr -> Bloque" + j;
 
 						if( dbg_sem )
 							fprintf(stderr, "{I - Bloque} : \n\"\n%s\n\"\n", $$.cod.c_str());
@@ -711,7 +760,9 @@
 					Expr
 					_pyc
 					{
-						$$.cod = "\n; Instr -> Ref = Expr;" + j;
+						$$.cod = "";
+						if( dbg_com )
+							$$.cod = "\n; Instr -> Ref = Expr;" + j;
 
 						$$.cod += $1.cod + $3.cod;
 
@@ -757,7 +808,8 @@
 
 						$$.cod += "store " + type_from + " " + $3.lex + ", " + type_to + "* " + $1.lex + j;
 
-						$$.cod += "; / Instr -> Ref = Expr;" + j;
+						if( dbg_com )
+							$$.cod += "; / Instr -> Ref = Expr;" + j;
 
 						if( dbg_sem )
 							fprintf(stderr, "{I - Reference = Expr} : \n\"\n%s\n\"\n", $$.cod.c_str());
@@ -787,7 +839,9 @@
 					{
 						PRINTF = true;
 
-						$$.cod = "\n; Instr -> printf(" + $5.cod + ", FE);" + j;
+						$$.cod = "";
+						if( dbg_com )
+							$$.cod = "\n; Instr -> printf(" + $5.cod + ", FE);" + j;
 
 						$$.cod += $6.cod;
 
@@ -822,8 +876,8 @@
 						tmp(INT_R, &yylval);
 						$$.cod += "call i32 (i8*, ...) @printf(i8* " + t_pointertostart + ", " + $6.lex + ")" + j;
 
-						$$.cod += "; / Instr -> printf(" + $5.cod + ", FE);" + j;
-
+						if( dbg_com )
+							$$.cod += "; / Instr -> printf(" + $5.cod + ", FE);" + j;
 
 						if( dbg_sem )
 							fprintf(stderr, "{I - printf} : \n\"\n%s\n\"\n", $$.cod.c_str());
@@ -897,7 +951,8 @@
 							exit(-1);
 						}
 
-						$$.cod = "; -  FE -> empty" + j;
+						if( dbg_com )
+							$$.cod = "; -  FE -> empty" + j;
 						$$.lex = "";
 
 						if( dbg_sem )
@@ -911,7 +966,9 @@
 					{
 						// ESTO es el caso base
 
-						$$.cod = "; FE -> Expr" + j;
+						$$.cod = "";
+						if( dbg_com )
+							$$.cod = "; FE -> Expr" + j;
 						
 						$$.th = 1; 	// indicates how many parameters have been received
 									// and doubles as an index in the parameter string "dfdfdfdf"
@@ -945,7 +1002,8 @@
 							exit(-1);
 						}
 
-						$$.cod += "; / FE -> Expr" + j;
+						if( dbg_com )
+							$$.cod += "; / FE -> Expr" + j;
 
 						if( dbg_sem )
 						{
@@ -969,7 +1027,9 @@
 					}
 					Expr
 					{
-						$$.cod = "; FE -> FE, Expr" + j;
+						$$.cod = "";
+						if( dbg_com )
+							$$.cod = "; FE -> FE, Expr" + j;
 
 						$$.cod += $1.cod + $4.cod;				
 		
@@ -1003,7 +1063,8 @@
 						$$.th = $1.th + 1;
 						$$.lex = $1.lex + ", " + $$.lex;
 
-						$$.cod += "; / FE -> FE, Expr" + j;
+						if( dbg_com )
+							$$.cod += "; / FE -> FE, Expr" + j;
 
 						if( dbg_sem )
 							fprintf(stderr, "{FE - FE,E} : param count -> %d of %d\n\"\n%s\n\"", $$.th, $0.th, $$.cod.c_str());
@@ -1023,13 +1084,15 @@
 					Esimple
 					{
 						// Expr deberia devolver el registro en el que guarda su resultado directo, ya habiendo hecho un load
-
-						$$.cod = "; Expr -> Expr oprel Esimple" + j;
+						$$.cod = "";
+						if( dbg_com )
+							$$.cod = "; Expr -> Expr oprel Esimple" + j;
 
 						$$.cod += $1.cod + $3.cod;
 						$$.cod += relational( $$.lex, &$1, &$3, $2.cod, $$.type, &yylval );
 
-						$$.cod += "; / Expr -> Expr oprel Esimple" + j;
+						if( dbg_com )
+							$$.cod += "; / Expr -> Expr oprel Esimple" + j;
 						
 						if( dbg_sem )
 							fprintf(stderr, "{Expr - E oprel Es} : \n\"\n%s\n\"\n", $$.cod.c_str());
@@ -1037,13 +1100,16 @@
 
 				| 	Esimple
 					{
-						$$.cod = "; Expr -> Esimple" + j;
+						$$.cod = "";
+						if( dbg_com )
+							$$.cod = "; Expr -> Esimple" + j;
 
 						$$.lex = $1.lex;
 						$$.cod += $1.cod;
 						$$.type = $1.type;
 
-						$$.cod += "; / Expr -> Esimple" + j;
+						if( dbg_com )
+							$$.cod += "; / Expr -> Esimple" + j;
 
 						if( dbg_sem )
 							fprintf(stderr, "{Expr - Esimple} : {type=%d | lex=%s}\n\"\n%s\n\"\n", $$.type, $$.lex.c_str(), $$.cod.c_str());
@@ -1058,7 +1124,8 @@
 						$$.cod += $1.cod + $3.cod;
 						$$.cod += arithmetic( $$.lex, &$1, &$3, $2.cod, $$.type, &yylval );
 
-						$$.cod += "; / Esimple -> Esimple opas Term" + j;
+						if( dbg_com )
+							$$.cod += "; / Esimple -> Esimple opas Term" + j;
 
 						if( dbg_sem )
 							fprintf(stderr, "{Esimple - opas} : \n\"\n%s\n\"\n", $$.cod.c_str());
@@ -1071,7 +1138,8 @@
 						$$.cod += $1.cod;
 						$$.type = $1.type;
 
-						$$.cod += "; / Esimple -> Term" + j;
+						if( dbg_com )
+							$$.cod += "; / Esimple -> Term" + j;
 
 						if( dbg_sem )
 							fprintf(stderr, "{Esimple - T} : {type=%d | lex=%s}\n\"\n%s\n\"\n", $$.type, $$.lex.c_str(), $$.cod.c_str());
@@ -1086,7 +1154,8 @@
 						$$.cod += $1.cod + $3.cod;
 						$$.cod += arithmetic( $$.lex, &$1, &$3, $2.cod, $$.type, &yylval );
 
-						$$.cod += "; / Term -> " + $1.lex + " " + $2.cod + $3.lex + j;
+						if( dbg_com )
+							$$.cod += "; / Term -> " + $1.lex + " " + $2.cod + $3.lex + j;
 
 						if( dbg_sem )
 							fprintf(stderr, "{T - opmd} : type = %d \n\"\n%s\n\"\n", $$.type, $$.cod.c_str());
@@ -1099,7 +1168,8 @@
 						$$.cod += $1.cod;
 						$$.type = $1.type;
 
-						$$.cod += "; / Term -> (" + to_string($$.type) + ") " + $$.lex + j;
+						if( dbg_com )
+							$$.cod += "; / Term -> (" + to_string($$.type) + ") " + $$.lex + j;
 
 						if( dbg_sem )
 							fprintf(stderr, "{T - F} : {type=%d | lex=%s}\n\"\n%s\n\"\n", $$.type, $$.lex.c_str(), $$.cod.c_str());
@@ -1113,7 +1183,8 @@
 						$$.cod += $1.cod;
 						$$.type = $1.type;
 
-						$$.cod += "; / F -> (" + to_string($$.type) + ") " + $$.lex + j;
+						if( dbg_com )
+							$$.cod += "; / F -> (" + to_string($$.type) + ") " + $$.lex + j;
 
 						if( dbg_sem )
 							fprintf(stderr, "{F Ref} : {type=%d | lex=%s}\n\"\n%s\n\"\n", $$.type, $$.lex.c_str(), $$.cod.c_str());
@@ -1122,7 +1193,9 @@
 				| 	_nentero
 					{
 						$$.lex = $1.lex;   						// register with final result
-						$$.cod = "; -  Factor -> (int) " + $$.lex + j; 		// aqui iria el codigo que hizo falta para mover ese valor a un registro,
+
+						if( dbg_com )
+							$$.cod = "; -  Factor -> (int) " + $$.lex + j; 		// aqui iria el codigo que hizo falta para mover ese valor a un registro,
 																// pero la idea es usarlo directamente sin un middleman, por eso esto queda vacio
 						$$.type = INT;
 
@@ -1139,7 +1212,9 @@
 						// hay que recogerlos como double y luego dejarle a el que se aclare para pasarlo a float
 						//$$.cod = $$.lex + " = fptrunc double " + $1.lex + " to float\n"; 
  						$$.type = FLOAT;
-						$$.cod = "; -  Factor -> (float) " + $$.lex + j; 
+						
+						if( dbg_com )
+							$$.cod = "; -  Factor -> (float) " + $$.lex + j; 
 
 						if( dbg_sem )
 							fprintf(stderr, "{F n-real} : (lex) \" %s\"\n", $$.lex.c_str());
@@ -1149,7 +1224,9 @@
 					{
 						$$.lex = ( $1.lex == "true" ) ? "1" : "0"; 
 						$$.type = BOOL;
-						$$.cod = "; -  Factor -> (bool) " + $$.lex + j; 
+
+						if( dbg_com )
+							$$.cod = "; -  Factor -> (bool) " + $$.lex + j; 
 
 						if( dbg_sem )
 							fprintf(stderr, "{F boolean} : (lex) \" %s\"\n", $$.lex.c_str());
@@ -1159,13 +1236,15 @@
 					Expr
 					_pard
 					{
-						$$.cod = "; Factor -> (Expr)" + j; 
+						if( dbg_com )
+							$$.cod = "; Factor -> (Expr)" + j; 
 
 						$$.lex = $2.lex;
 						$$.cod += $2.cod;
 						$$.type = $2.type;
 
-						$$.cod += "; / Factor -> (Expr)" + j; 
+						if( dbg_com )
+							$$.cod += "; / Factor -> (Expr)" + j; 
 
 						if( dbg_sem )
 							fprintf(stderr, "{F (Expr)} : \"%s\"\n", $$.cod.c_str());
@@ -1215,7 +1294,9 @@
 							@abc
 						*/
 						$$.lex = s->trans;
-						$$.cod = "; -  Ref -> id" + j;
+
+						if( dbg_com )
+							$$.cod = "; -  Ref -> id" + j;
 
 						if( dbg_sem )
 							fprintf(stderr, "{Ref end} : \"%s\"\n", $$.lex.c_str());
@@ -1233,7 +1314,9 @@
 					Esimple
 					_cord
 					{
-						$$.cod = "; Ref -> Ref [Esimple]" + j;
+						$$.cod = "";
+						if( dbg_com )
+							$$.cod = "; Ref -> Ref [Esimple]" + j;
 
 						// desgranar tipo
 						$$.type = ttypes.sub($1.type);
@@ -1268,8 +1351,8 @@
 
 						//$$.cod += "2" + $1.cod + "\n";
 
-						$$.cod += "; -  Ref -> Ref [Esimple]" + j;
-
+						if( dbg_com )
+							$$.cod += "; -  Ref -> Ref [Esimple]" + j;
 
 						if( dbg_sem ) 
 						{
@@ -1309,6 +1392,8 @@ int main(int argc, char* argv[])
 			else if( argv[2][i] == 'm' ) 	dbg_sem = true;
 			else if( argv[2][i] == 's' ) 	dbg_sym = true;
 			else if( argv[2][i] == 't' ) 	dbg_typ = true;
+			else if( argv[2][i] == 'c' ) 	dbg_com = true;
+			
 		}
 	}
 
